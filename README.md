@@ -3,6 +3,13 @@
 PWA personale, offline-first, per il viaggio in Giappone (andata e ritorno Milano Malpensa).
 Dark/minimal, pensata per una mano sola su iPhone (Safari → Condividi → **Aggiungi a schermata Home**).
 
+## Installazione
+- **iPhone**: apri il sito GitHub Pages in Safari → Condividi → *Aggiungi a schermata Home*.
+- **Android**: ogni push su `main` compila l'APK con GitHub Actions e lo pubblica nelle
+  [*Releases*](../../releases/latest) (`Giappone.apk`). Scaricalo dal telefono e aprilo; la prima volta Android
+  chiede di consentire l'installazione da browser/File. Gli aggiornamenti si installano sopra la versione
+  precedente senza perdere i dati (chiave fissa `android/app/giappone.keystore`).
+
 ## Funzioni
 - **Itinerario giornaliero** 9–23 Maggio: barra dei giorni in basso, card per tappa con orario, categoria (Visita · Passeggiata · Ristorante · Spostamento), nome IT/EN + 日本語, uscita stazione, percorso a piedi, focus cibo (proteine nobili), checkbox "Fatto".
 - **Mappa** Leaflet + CARTO Dark Matter con i marker numerati del giorno e l'hotel della notte.
@@ -21,6 +28,8 @@ js/app.js           logica (store, render, form, mappa, backup)
 js/data.js          dati iniziali (10–11 Maggio Tokyo precaricati)
 vendor/leaflet/     Leaflet 1.9.4 locale (funziona offline)
 icons/              icona SVG + PNG 180/192/512 (apple-touch-icon)
+android/            app Android (WebView) che include i file web sopra
+.github/workflows/  build automatica dell'APK
 ```
 
 ## Note

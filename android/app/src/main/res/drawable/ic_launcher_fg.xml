@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Torii davanti al sole rosso, dentro la zona sicura 66dp dell'icona adattiva -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#D9432F"
+        android:pathData="M54,49m-21,0a21,21 0,1 1,42 0a21,21 0,1 1,-42 0" />
+    <path android:fillColor="#ECE6DA"
+        android:pathData="M28,38 Q54,33 80,38 L79,42.5 Q54,38.5 29,42.5 Z" />
+    <path android:fillColor="#ECE6DA" android:pathData="M34,47 L74,47 L74,50.5 L34,50.5 Z" />
+    <path android:fillColor="#ECE6DA" android:pathData="M52.3,41 L55.7,41 L55.7,47 L52.3,47 Z" />
+    <path android:fillColor="#ECE6DA" android:pathData="M39,41 L42.6,41 L44,80 L39.6,80 Z" />
+    <path android:fillColor="#ECE6DA" android:pathData="M65.4,41 L69,41 L68.4,80 L64,80 Z" />
+</vector>

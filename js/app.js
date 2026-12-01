@@ -587,7 +587,13 @@ function hotelForm(id) {
 async function exportBackup() {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
   const name = `giappone-backup-${stamp}.json`;
-  const blob = new Blob([JSON.stringify({ app: 'japan-trip', exportedAt: new Date().toISOString(), state }, null, 2)], { type: 'application/json' });
+  const json = JSON.stringify({ app: 'japan-trip', exportedAt: new Date().toISOString(), state }, null, 2);
+  // App Android: il salvataggio passa dal sistema (scegli cartella/Drive)
+  if (window.AndroidBridge && window.AndroidBridge.saveFile) {
+    window.AndroidBridge.saveFile(name, json);
+    return;
+  }
+  const blob = new Blob([json], { type: 'application/json' });
   // In modalità app (schermata Home) iOS gestisce meglio il foglio di condivisione
   try {
     const file = new File([blob], name, { type: 'application/json' });
@@ -724,7 +730,21 @@ requestAnimationFrame(() => {
 });
 if (!localStorage.getItem(KEY)) save();
 
-if ('serviceWorker' in navigator) {
+/* ---------- Integrazione app Android ---------- */
+// Tasto Indietro: chiude prima schermo giapponese / pannello / altre schede
+window.__back = () => {
+  if (!$('#jaView').hidden) { hideJa(); return true; }
+  if (!$('#sheet').hidden) { closeSheet(); return true; }
+  if (activeView !== 'day') { showView('day'); return true; }
+  return false;
+};
+// Esito del salvataggio backup fatto dal sistema Android
+window.__onSaved = (ok) => {
+  if (ok === null) return; // annullato
+  toast(ok ? 'Backup salvato ✓' : '⚠︎ Backup non salvato');
+};
+
+if ('serviceWorker' in navigator && !window.AndroidBridge) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then((reg) => {
       reg.addEventListener('updatefound', () => {

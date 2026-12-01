@@ -1,0 +1,225 @@
+package it.tihlt.giappone
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import java.io.File
+import java.io.FileInputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Contenitore Android della PWA: carica i file web inclusi nell'APK
+ * (funziona offline) e collega le funzioni native che una WebView non ha da sola:
+ * salvataggio/importazione del backup, GPS, link esterni (Google Maps), tasto Indietro.
+ */
+class MainActivity : ComponentActivity() {
+
+    private lateinit var web: WebView
+    private val origin = "https://appassets.androidplatform.net"
+    private val startUrl = "$origin/assets/www/index.html"
+
+    private var pendingSave: String? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var geoOrigin: String? = null
+    private var geoCallback: GeolocationPermissions.Callback? = null
+
+    // Salva il backup dove sceglie l'utente (Download, Drive…)
+    private val createDoc = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val data = pendingSave
+        pendingSave = null
+        var ok = false
+        if (uri != null && data != null) {
+            ok = runCatching {
+                contentResolver.openOutputStream(uri)?.use { it.write(data.toByteArray()) }
+            }.isSuccess
+        }
+        js("window.__onSaved && window.__onSaved(${if (uri == null) "null" else ok.toString()})")
+    }
+
+    // Selettore file per "Importa Backup JSON"
+    private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+        fileCallback = null
+    }
+
+    private val askLocation = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { res ->
+        val granted = res.values.any { it }
+        geoCallback?.invoke(geoOrigin, granted, false)
+        geoCallback = null
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        web = WebView(this)
+        web.setBackgroundColor(Color.parseColor("#0E0E10"))
+        setContentView(web)
+
+        // Spazio per barra di stato, barra di navigazione e tastiera
+        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true          // localStorage = dati del viaggio
+            databaseEnabled = true
+            setGeolocationEnabled(true)
+            allowFileAccess = false
+            allowContentAccess = true
+            mediaPlaybackRequiresUserGesture = true
+            setSupportZoom(false)
+            builtInZoomControls = false
+            textZoom = 100
+            userAgentString = "$userAgentString GiapponeApp"
+        }
+
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val url = request.url
+                if (url.host?.endsWith("basemaps.cartocdn.com") == true) return tile(url)
+                return loader.shouldInterceptRequest(url)
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url
+                if (url.host == Uri.parse(origin).host) return false
+                openExternal(url)
+                return true
+            }
+        }
+
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams
+            ): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                return try {
+                    pickFile.launch("*/*"); true
+                } catch (e: ActivityNotFoundException) {
+                    fileCallback = null; false
+                }
+            }
+
+            override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) {
+                val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION)
+                val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED) {
+                    cb.invoke(o, true, false)
+                } else {
+                    geoOrigin = o; geoCallback = cb
+                    askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }
+            }
+        }
+
+        web.addJavascriptInterface(Bridge(), "AndroidBridge")
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                web.evaluateJavascript("(window.__back && window.__back()) ? 'y' : 'n'") { r ->
+                    if (r?.contains("y") != true) {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        })
+
+        if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(startUrl)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
+    }
+
+    private fun openExternal(url: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "Nessuna app per aprire il link", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Tessere della mappa salvate su disco: restano disponibili offline. */
+    private fun tile(url: Uri): WebResourceResponse? {
+        val dir = File(filesDir, "tiles").apply { mkdirs() }
+        val f = File(dir, url.toString().hashCode().toUInt().toString(16) + "_" + (url.lastPathSegment ?: "t"))
+        if (!f.exists() || f.length() == 0L) {
+            val ok = runCatching {
+                val c = URL(url.toString()).openConnection() as HttpURLConnection
+                c.connectTimeout = 8000; c.readTimeout = 10000
+                c.setRequestProperty("User-Agent", "GiapponeApp/1.0 (Android)")
+                if (c.responseCode == 200) {
+                    val tmp = File(dir, f.name + ".tmp")
+                    c.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                    tmp.renameTo(f)
+                } else false
+            }.getOrDefault(false)
+            if (ok != true) return WebResourceResponse("image/png", null, 504, "Offline", mapOf("Access-Control-Allow-Origin" to "*"), null)
+        }
+        return WebResourceResponse("image/png", null, 200, "OK",
+            mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "max-age=31536000"), FileInputStream(f))
+    }
+
+    private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
+
+    inner class Bridge {
+        @JavascriptInterface
+        fun saveFile(name: String, content: String) {
+            runOnUiThread {
+                pendingSave = content
+                try {
+                    createDoc.launch(name)
+                } catch (e: ActivityNotFoundException) {
+                    pendingSave = null
+                    js("window.__onSaved && window.__onSaved(false)")
+                }
+            }
+        }
+    }
+}
