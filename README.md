@@ -12,7 +12,7 @@ Dark/minimal, pensata per una mano sola su iPhone (Safari → Condividi → **Ag
 
 ## Funzioni
 - **Itinerario giornaliero** 9–23 Maggio: barra dei giorni in basso, card per tappa con orario, categoria (Visita · Passeggiata · Ristorante · Spostamento), nome IT/EN + 日本語, uscita stazione, percorso a piedi, focus cibo (proteine nobili), checkbox "Fatto".
-- **Mappa** Leaflet + CARTO Dark Matter con i marker numerati del giorno e l'hotel della notte.
+- **Mappa** Leaflet + OpenStreetMap (resa scura) con i marker numerati del giorno e l'hotel della notte.
 - **Editing completo**: aggiungi / modifica / elimina / riordina tappe; coordinate da "lat, lng", link Google Maps, GPS o tocco sulla mappa.
 - **Azioni rapide**: "Google Maps" (indicazioni a piedi o con i mezzi) e "Giapponese" (schermo intero ad alto contrasto per tassisti e personale).
 - **Logistica & Prenotazioni**: voli andata/ritorno e alloggi per città (check-in/out, uscita stazione, link).

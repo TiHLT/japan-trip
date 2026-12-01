@@ -1,7 +1,7 @@
 /* Service worker: app shell in cache (offline-first) + tessere mappa salvate durante l'uso. */
-const VERSION = 'jt-v4';
+const VERSION = 'jt-v5';
 const SHELL = `${VERSION}-shell`;
-const TILES = 'jt-tiles';
+const TILES = 'jt-tiles-osm'; // nuovo nome: elimina le vecchie tessere CARTO
 const MAX_TILES = 1500;
 
 const ASSETS = [
@@ -36,8 +36,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Tessere CARTO/OSM: cache-first, poi rete (salvate per l'uso offline)
-  if (/basemaps\.cartocdn\.com|tile\.openstreetmap\.org/.test(url.hostname)) {
+  // Tessere OpenStreetMap: cache-first, poi rete (salvate per l'uso offline)
+  if (/tile\.openstreetmap\.(org|fr)$/.test(url.hostname)) {
     e.respondWith(
       caches.open(TILES).then(async (c) => {
         const hit = await c.match(req);

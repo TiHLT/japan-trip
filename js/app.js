@@ -217,34 +217,31 @@ function renderHotelTonight() {
 }
 
 /* =========================================================
-   MAPPA (Leaflet + CARTO Dark Matter)
+   MAPPA (Leaflet + OpenStreetMap, resa scura via CSS)
+   CARTO ora richiede una chiave a pagamento: si usano tessere OSM gratuite,
+   con un secondo server OSM di riserva se il primo non risponde.
    ========================================================= */
 let map, markers;
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_OPTS = {
-  maxZoom: 19, subdomains: 'abcd',
-  attribution: '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/attributions">CARTO</a>'
-};
 const CAT_COLORS = { visit: '#6d8be0', walk: '#8fb173', food: '#d9432f', move: '#9a958c' };
-
-// Tessere di riserva se CARTO non risponde: OpenStreetMap, scurita via CSS
-const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const OSM_OPTS = { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' };
-let useOsm = false;
-function addTiles(m) {
-  if (useOsm) {
-    m.getContainer().classList.add('osm-dark');
-    return L.tileLayer(OSM_URL, OSM_OPTS).addTo(m);
-  }
-  const layer = L.tileLayer(TILE_URL, TILE_OPTS).addTo(m);
+const TILE_SOURCES = [
+  { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    opts: { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' } },
+  { url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+    opts: { maxZoom: 19, subdomains: 'abc', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · HOT' } }
+];
+let tileSrc = 0;
+function addTiles(m, idx = tileSrc) {
+  m.getContainer().classList.add('osm-dark');
+  const src = TILE_SOURCES[idx];
+  const layer = L.tileLayer(src.url, src.opts).addTo(m);
   let ok = 0, bad = 0;
   layer.on('tileload', () => { ok++; });
   layer.on('tileerror', () => {
     bad++;
-    if (!ok && bad >= 4 && !useOsm) {
-      useOsm = true;
+    if (!ok && bad >= 4 && idx + 1 < TILE_SOURCES.length) {
+      tileSrc = idx + 1;
       m.removeLayer(layer);
-      addTiles(m);
+      addTiles(m, tileSrc);
     }
   });
   return layer;

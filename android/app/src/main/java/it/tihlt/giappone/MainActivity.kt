@@ -20,6 +20,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -96,10 +97,15 @@ class MainActivity : ComponentActivity() {
 
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#0E0E10"))
-        setContentView(web)
+        // La WebView ignora il padding: la si mette in un contenitore che lascia
+        // spazio a barra di stato (orologio), barra di navigazione e tastiera.
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.parseColor("#0E0E10"))
+        root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        cleanOldTiles()
 
-        // Spazio per barra di stato, barra di navigazione e tastiera
-        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
@@ -128,7 +134,7 @@ class MainActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 val host = url.host ?: ""
-                if (host.endsWith("basemaps.cartocdn.com") || host.endsWith("tile.openstreetmap.org")) return tile(request)
+                if (host.endsWith("tile.openstreetmap.org") || host.endsWith("tile.openstreetmap.fr")) return tile(request)
                 return loader.shouldInterceptRequest(url)
             }
 
@@ -241,7 +247,7 @@ class MainActivity : ComponentActivity() {
     private fun tile(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
         val dir = File(filesDir, "tiles").apply { mkdirs() }
-        val name = (url.host ?: "t").substringBefore('.') + "_" +
+        val name = "osm_" + (url.host ?: "t").substringBefore('.') + "_" +
             url.toString().hashCode().toUInt().toString(16) + "_" + (url.lastPathSegment ?: "t")
         val f = File(dir, name)
         if (f.exists() && f.length() > 0L) return tileResponse(f)
@@ -263,6 +269,13 @@ class MainActivity : ComponentActivity() {
             }
         }.onFailure { Log.w("Giappone", "Tessera $url: $it") }.getOrDefault(false)
         return if (ok) tileResponse(f) else null
+    }
+
+    /** Elimina le tessere CARTO salvate in passato (contenevano "API KEY REQUIRED"). */
+    private fun cleanOldTiles() {
+        Thread {
+            File(filesDir, "tiles").listFiles()?.forEach { if (!it.name.startsWith("osm_")) it.delete() }
+        }.start()
     }
 
     private fun tileResponse(f: File) = WebResourceResponse(
