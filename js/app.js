@@ -1,0 +1,738 @@
+import { SEED, TRIP_START, TRIP_END } from './data.js';
+
+/* =========================================================
+   STORE — tutto in localStorage
+   ========================================================= */
+const KEY = 'jt.state.v1';
+const UI_KEY = 'jt.ui.v1';
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return normalize(JSON.parse(raw));
+  } catch (e) { console.warn('Stato non leggibile, uso i dati iniziali', e); }
+  return normalize(clone(SEED));
+}
+function normalize(s) {
+  const base = clone(SEED);
+  s = s && typeof s === 'object' ? s : {};
+  s.version = 1;
+  s.settings = { ...base.settings, ...(s.settings || {}) };
+  s.flights = s.flights || {};
+  s.flights.outbound = { ...base.flights.outbound, ...(s.flights.outbound || {}) };
+  s.flights.inbound = { ...base.flights.inbound, ...(s.flights.inbound || {}) };
+  s.hotels = Array.isArray(s.hotels) ? s.hotels : base.hotels;
+  s.days = s.days && typeof s.days === 'object' ? s.days : {};
+  for (const d of tripDates()) if (!s.days[d]) s.days[d] = { title: '', stops: [] };
+  for (const k of Object.keys(s.days)) {
+    const day = s.days[k];
+    day.title = day.title || '';
+    day.stops = Array.isArray(day.stops) ? day.stops : [];
+  }
+  return s;
+}
+let state = load();
+let ui = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })();
+
+function save(msg) {
+  state.updatedAt = new Date().toISOString();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    if (msg) toast(msg);
+  } catch (e) {
+    toast('⚠︎ Salvataggio non riuscito: memoria piena?');
+  }
+  renderLastSaved();
+}
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
+
+/* =========================================================
+   UTILITY
+   ========================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = (p = 's') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');
+const hasCoords = (o) => Number.isFinite(+o.lat) && Number.isFinite(+o.lng) && o.lat !== null && o.lng !== null && o.lat !== '' && o.lng !== '';
+
+function tripDates() {
+  const out = [];
+  const d = new Date(TRIP_START + 'T12:00:00');
+  const end = new Date(TRIP_END + 'T12:00:00');
+  while (d <= end) { out.push(iso(d)); d.setDate(d.getDate() + 1); }
+  return out;
+}
+function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function allDates() { return Object.keys(state.days).sort(); }
+const WD_IT = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+const WD_JA = ['日', '月', '火', '水', '木', '金', '土'];
+const MONTHS_IT = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+function dateParts(k) {
+  const d = new Date(k + 'T12:00:00');
+  return { d, wd: WD_IT[d.getDay()], wdJa: WD_JA[d.getDay()], n: d.getDate(), m: MONTHS_IT[d.getMonth()] };
+}
+function fmtDate(k) {
+  if (!k) return '';
+  const p = dateParts(k);
+  return `${p.wd} ${p.n} ${p.m}`;
+}
+
+const CATS = {
+  visit: { label: 'Visita', ja: '観光', icon: '⛩' },
+  walk: { label: 'Passeggiata', ja: '散歩', icon: '🚶' },
+  food: { label: 'Ristorante', ja: '食事', icon: '🍣' },
+  move: { label: 'Spostamento', ja: '移動', icon: '🚇' }
+};
+
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function mapsUrl(o, modeOverride) {
+  const mode = modeOverride || o.mode || state.settings.travelMode || 'walking';
+  let dest = '';
+  if (hasCoords(o)) dest = `${(+o.lat).toFixed(6)},${(+o.lng).toFixed(6)}`;
+  else dest = o.addressJa || o.address || o.nameJa || o.name || '';
+  if (!dest) return '';
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=${mode}`;
+}
+
+/* =========================================================
+   GIORNO CORRENTE
+   ========================================================= */
+let current = (() => {
+  const today = iso(new Date());
+  if (state.days[today]) return today;
+  if (ui.day && state.days[ui.day]) return ui.day;
+  return state.days['2027-05-10'] ? '2027-05-10' : allDates()[0];
+})();
+const curDay = () => state.days[current];
+
+function setDay(k) {
+  current = k;
+  ui.day = k; saveUi();
+  renderAll();
+  const el = $(`.day[data-day="${k}"]`);
+  el && el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+function renderAll() {
+  renderDays();
+  renderHeader();
+  renderStops();
+  renderHotelTonight();
+  renderMap();
+  if (activeView === 'logistics') renderLogistics();
+}
+
+function renderDays() {
+  const today = iso(new Date());
+  $('#days').innerHTML = allDates().map((k) => {
+    const p = dateParts(k);
+    const st = state.days[k].stops;
+    const cls = ['day', k === current ? 'active' : '', st.length ? 'has' : '',
+      st.length && st.every((s) => s.done) ? 'complete' : '', k === today ? 'today' : ''].join(' ');
+    return `<button class="${cls}" data-day="${k}" role="tab" aria-selected="${k === current}" aria-label="${p.wd} ${p.n} ${p.m}">
+      <span class="dw">${p.wd}</span><span class="dn">${p.n}</span><span class="dot"></span></button>`;
+  }).join('');
+}
+
+function renderHeader() {
+  const p = dateParts(current);
+  const idx = allDates().indexOf(current) + 1;
+  $('#dayDate').textContent = `Giorno ${idx} · ${p.wd} ${p.n} ${p.m} · ${p.wdJa}曜日`;
+  $('#dayTitle').textContent = curDay().title || 'Senza titolo — tocca per rinominare';
+  const st = curDay().stops;
+  const done = st.filter((s) => s.done).length;
+  $('#dayProgress').innerHTML = st.length ? `<b>${done}</b>/${st.length}` : '';
+}
+
+function renderStops() {
+  const st = curDay().stops;
+  const list = $('#stops');
+  $('#sortByTime').parentElement.hidden = st.length < 2;
+  if (!st.length) {
+    list.innerHTML = `<li class="empty-day"><span class="big">空</span>Nessuna tappa per questa giornata.<br>Tocca <b>＋ Tappa</b> in basso per aggiungerne una.</li>`;
+    return;
+  }
+  list.innerHTML = st.map((s, i) => stopCard(s, i, st.length)).join('');
+}
+
+function stopCard(s, i, n) {
+  const c = CATS[s.cat] || CATS.visit;
+  const url = mapsUrl(s);
+  const hasJa = s.nameJa || s.addressJa;
+  const longRoute = (s.route || '').length > 160;
+  return `<li class="stop ${s.done ? 'done' : ''}" data-id="${esc(s.id)}">
+    <div class="stop-top">
+      <div class="stop-meta">
+        <div class="row-badges">
+          <span class="time ${s.time ? '' : 'empty'}">${esc(s.time || '--:--')}</span>
+          <span class="badge cat-${esc(s.cat)}">${c.icon} ${c.label}</span>
+        </div>
+        <h3 class="stop-name">${esc(s.name || 'Senza nome')}</h3>
+        ${s.nameJa ? `<div class="stop-ja" lang="ja">${esc(s.nameJa)}</div>` : ''}
+      </div>
+      <button class="check" data-act="done" aria-label="Segna come fatto" aria-pressed="${!!s.done}"><i>✓</i></button>
+    </div>
+    ${s.exit ? `<div class="exit">${esc(s.exit)}</div>` : ''}
+    ${s.route ? `<div class="detail collapsible ${longRoute ? '' : 'open'}"><h4>Percorso</h4><p>${esc(s.route)}</p>
+      ${longRoute ? `<button class="more-btn" data-act="expand">Mostra tutto ▾</button>` : ''}</div>` : ''}
+    ${s.food ? `<div class="detail food"><h4>Focus cibo · 肉・魚</h4><p>${esc(s.food)}</p></div>` : ''}
+    ${s.notes ? `<div class="detail"><h4>Note</h4><p>${esc(s.notes)}</p></div>` : ''}
+    <div class="actions">
+      <a class="act maps" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : 'aria-disabled="true"'}>📍 Google Maps</a>
+      <button class="act ja" data-act="ja" ${hasJa ? '' : 'aria-disabled="true"'}>あ Giapponese</button>
+    </div>
+    <div class="edit-row">
+      <button data-act="up" ${i === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="Sposta su">↑</button>
+      <button data-act="down" ${i === n - 1 ? 'disabled style="opacity:.3"' : ''} aria-label="Sposta giù">↓</button>
+      <button data-act="edit">✎ Modifica</button>
+      <button data-act="del" class="del" aria-label="Elimina">🗑</button>
+    </div>
+  </li>`;
+}
+
+function hotelFor(dateKey) {
+  return state.hotels.find((h) => h.checkInDate && h.checkInDate <= dateKey && (!h.checkOutDate || dateKey < h.checkOutDate));
+}
+function renderHotelTonight() {
+  const h = hotelFor(current);
+  const box = $('#hotelTonight');
+  if (!h) { box.innerHTML = ''; return; }
+  box.innerHTML = `<button class="hotel-chip" data-hotel="${esc(h.id)}">🏨 <span>Stanotte: <b>${esc(h.name || 'Hotel ' + h.city + ' (da definire)')}</b>${h.exit ? ' · ' + esc(h.exit) : ''}</span></button>`;
+}
+
+/* =========================================================
+   MAPPA (Leaflet + CARTO Dark Matter)
+   ========================================================= */
+let map, markers;
+const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const TILE_OPTS = {
+  maxZoom: 19, subdomains: 'abcd',
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/attributions">CARTO</a>'
+};
+const CAT_COLORS = { visit: '#6d8be0', walk: '#8fb173', food: '#d9432f', move: '#9a958c' };
+
+function initMap() {
+  if (!window.L) { $('#mapWrap').hidden = true; return; }
+  map = L.map('map', { zoomControl: false, attributionControl: true, tap: true }).setView([35.6812, 139.7671], 12);
+  L.tileLayer(TILE_URL, TILE_OPTS).addTo(map);
+  markers = L.layerGroup().addTo(map);
+}
+function pinIcon(label, color, extra = '') {
+  return L.divIcon({
+    className: '', iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28],
+    html: `<div class="pin ${extra}" style="background:${color}"><span>${label}</span></div>`
+  });
+}
+function renderMap() {
+  if (!map) return;
+  markers.clearLayers();
+  const pts = [];
+  curDay().stops.forEach((s, i) => {
+    if (!hasCoords(s)) return;
+    const ll = [+s.lat, +s.lng];
+    pts.push(ll);
+    L.marker(ll, { icon: pinIcon(i + 1, CAT_COLORS[s.cat] || '#ccc', s.done ? 'done' : '') })
+      .bindPopup(`<b>${i + 1}. ${esc(s.name)}</b><br><span class="ja">${esc(s.nameJa || '')}</span>${s.time ? '<br>' + esc(s.time) : ''}`)
+      .addTo(markers);
+  });
+  if (pts.length > 1) L.polyline(pts, { color: '#ece6da', weight: 2, opacity: .35, dashArray: '4 6' }).addTo(markers);
+  const h = hotelFor(current);
+  if (h && hasCoords(h)) {
+    const ll = [+h.lat, +h.lng];
+    pts.push(ll);
+    L.marker(ll, { icon: pinIcon('宿', '#c9a45c', 'hotel') }).bindPopup(`<b>🏨 ${esc(h.name || h.city)}</b>`).addTo(markers);
+  }
+  setTimeout(() => {
+    map.invalidateSize();
+    if (pts.length === 1) map.setView(pts[0], 15);
+    else if (pts.length > 1) map.fitBounds(pts, { padding: [28, 28], maxZoom: 16 });
+  }, 60);
+}
+
+/* =========================================================
+   VISTE / NAVIGAZIONE
+   ========================================================= */
+let activeView = 'day';
+function showView(v) {
+  activeView = v;
+  $$('.view').forEach((el) => el.classList.toggle('active', el.id === 'view-' + v));
+  $$('.tab[data-view]').forEach((t) => t.classList.toggle('active', t.dataset.view === v));
+  $('#days').style.display = v === 'day' ? '' : 'none';
+  if (v === 'logistics') renderLogistics();
+  if (v === 'more') { renderModeSeg(); renderLastSaved(); }
+  if (v === 'day') renderMap();
+  window.scrollTo({ top: 0 });
+}
+
+/* =========================================================
+   BOTTOM SHEET
+   ========================================================= */
+let sheetCleanup = null;
+function openSheet(html, onMount) {
+  $('#sheetBody').innerHTML = html;
+  $('#sheet').hidden = false;
+  $('#sheetBackdrop').hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('#sheetBody').scrollTop = 0;
+  sheetCleanup = onMount ? onMount($('#sheetBody')) : null;
+}
+function closeSheet() {
+  if (typeof sheetCleanup === 'function') sheetCleanup();
+  sheetCleanup = null;
+  $('#sheet').hidden = true;
+  $('#sheetBackdrop').hidden = true;
+  $('#sheetBody').innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+const field = (name, label, value = '', opts = {}) => {
+  const { type = 'text', ph = '', cls = '', area = false, extra = '' } = opts;
+  const v = esc(value);
+  return `<div class="field"><label for="f-${name}">${label}</label>${area
+    ? `<textarea id="f-${name}" name="${name}" class="${cls}" placeholder="${esc(ph)}" ${extra}>${v}</textarea>`
+    : `<input id="f-${name}" name="${name}" type="${type}" class="${cls}" value="${v}" placeholder="${esc(ph)}" ${extra}>`}</div>`;
+};
+const formData = (root) => Object.fromEntries(new FormData($('form', root)).entries());
+
+/* ---------- Coordinate: parsing di "lat, lng" o link Google Maps ---------- */
+function parseCoords(str) {
+  const s = String(str || '').trim();
+  if (!s) return { lat: null, lng: null };
+  const pats = [/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /[?&](?:q|query|destination|ll)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i, /(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/];
+  for (const p of pats) {
+    const m = s.match(p);
+    if (m) {
+      const lat = +m[1], lng = +m[2];
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+  }
+  return null;
+}
+const coordStr = (o) => (hasCoords(o) ? `${(+o.lat).toFixed(5)}, ${(+o.lng).toFixed(5)}` : '');
+
+function coordField(o) {
+  return `<div class="field"><label for="f-coords">Coordinate (lat, lng)</label>
+    <input id="f-coords" name="coords" inputmode="text" value="${esc(coordStr(o))}" placeholder="35.71477, 139.79661 oppure link Google Maps">
+    <div class="hint">Incolla "lat, lng" o un link di Google Maps, usa il GPS o tocca la mappa.</div>
+    <div class="coord-tools">
+      <button type="button" class="btn small" data-coord="gps">◎ Posizione attuale</button>
+      <button type="button" class="btn small" data-coord="map">🗺 Scegli su mappa</button>
+    </div>
+    <div class="picker-map" id="pickerMap" hidden></div></div>`;
+}
+function mountCoordTools(root) {
+  let pmap = null, pmark = null;
+  const input = $('#f-coords', root);
+  const setVal = (lat, lng) => {
+    input.value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    if (pmap) { pmark ? pmark.setLatLng([lat, lng]) : (pmark = L.marker([lat, lng]).addTo(pmap)); }
+  };
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-coord]');
+    if (!b) return;
+    if (b.dataset.coord === 'gps') {
+      if (!navigator.geolocation) return toast('GPS non disponibile');
+      b.textContent = '… attendo GPS';
+      navigator.geolocation.getCurrentPosition(
+        (p) => { setVal(p.coords.latitude, p.coords.longitude); b.textContent = '◎ Posizione attuale'; toast('Posizione inserita'); },
+        () => { b.textContent = '◎ Posizione attuale'; toast('Permesso posizione negato'); },
+        { enableHighAccuracy: true, timeout: 12000 }
+      );
+    } else if (b.dataset.coord === 'map') {
+      const el = $('#pickerMap', root);
+      el.hidden = !el.hidden;
+      if (!el.hidden && !pmap && window.L) {
+        const cur = parseCoords(input.value);
+        const center = cur && cur.lat !== null ? [cur.lat, cur.lng] : (map ? map.getCenter() : [35.6812, 139.7671]);
+        pmap = L.map(el, { zoomControl: true }).setView(center, 15);
+        L.tileLayer(TILE_URL, TILE_OPTS).addTo(pmap);
+        if (cur && cur.lat !== null) pmark = L.marker(center).addTo(pmap);
+        pmap.on('click', (ev) => setVal(ev.latlng.lat, ev.latlng.lng));
+        setTimeout(() => pmap.invalidateSize(), 80);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  });
+  return () => { if (pmap) pmap.remove(); };
+}
+
+/* =========================================================
+   FORM TAPPA
+   ========================================================= */
+function stopForm(stop) {
+  const isNew = !stop;
+  const s = stop || { id: uid(), time: '', cat: 'visit', name: '', nameJa: '', addressJa: '', exit: '', lat: null, lng: null, mode: '', route: '', food: '', notes: '', done: false };
+  const catRadios = Object.entries(CATS).map(([k, c]) =>
+    `<label class="cat-${k}"><input type="radio" name="cat" value="${k}" ${s.cat === k ? 'checked' : ''}><span><b>${c.icon} ${c.label}</b></span></label>`).join('');
+  openSheet(`
+    <h2>${isNew ? 'Nuova tappa' : 'Modifica tappa'} <span class="muted small">· ${esc(fmtDate(current))}</span></h2>
+    <form class="form-grid" autocomplete="off">
+      <div class="field"><label>Categoria</label><div class="cats">${catRadios}</div></div>
+      <div class="two">
+        ${field('time', 'Orario', s.time, { type: 'time' })}
+        <div class="field"><label for="f-mode">Google Maps</label>
+          <select id="f-mode" name="mode">
+            <option value="" ${!s.mode ? 'selected' : ''}>Predefinito</option>
+            <option value="walking" ${s.mode === 'walking' ? 'selected' : ''}>🚶 A piedi</option>
+            <option value="transit" ${s.mode === 'transit' ? 'selected' : ''}>🚇 Mezzi</option>
+          </select></div>
+      </div>
+      ${field('name', 'Nome (IT/EN)', s.name, { ph: 'es. Senso-ji Temple', extra: 'required' })}
+      ${field('nameJa', 'Nome giapponese', s.nameJa, { ph: 'es. 浅草寺', cls: 'ja-in', extra: 'lang="ja"' })}
+      ${field('addressJa', 'Indirizzo giapponese', s.addressJa, { ph: '東京都台東区浅草2-3-1', cls: 'ja-in', extra: 'lang="ja"' })}
+      ${field('exit', 'Uscita stazione', s.exit, { ph: 'es. Asakusa Station – Exit 1' })}
+      ${coordField(s)}
+      ${field('route', 'Strada da percorrere', s.route, { area: true, ph: 'Vie, svolte, punti di riferimento…' })}
+      ${field('food', 'Focus cibo (proteine nobili)', s.food, { area: true, ph: 'es. Wagyu A5 Misuji, Otoro, Teppanyaki…' })}
+      ${field('notes', 'Note', s.notes, { area: true, ph: 'Prenotazioni, orari, prezzi…' })}
+      <div class="sheet-actions">
+        <button type="button" class="btn ghost" data-close>Annulla</button>
+        <button type="submit" class="btn primary">${isNew ? 'Aggiungi' : 'Salva'}</button>
+      </div>
+    </form>`, (root) => {
+    const cleanup = mountCoordTools(root);
+    $('form', root).addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = formData(root);
+      const c = parseCoords(f.coords);
+      if (c === null) { toast('Coordinate non valide'); $('#f-coords', root).focus(); return; }
+      const upd = {
+        ...s, cat: f.cat || 'visit', time: f.time || '', mode: f.mode || '',
+        name: f.name.trim(), nameJa: f.nameJa.trim(), addressJa: f.addressJa.trim(), exit: f.exit.trim(),
+        lat: c.lat, lng: c.lng, route: f.route.trim(), food: f.food.trim(), notes: f.notes.trim()
+      };
+      const list = curDay().stops;
+      if (isNew) {
+        // inserisce in ordine di orario, altrimenti in coda
+        let at = list.length;
+        if (upd.time) { const j = list.findIndex((x) => x.time && x.time > upd.time); if (j >= 0) at = j; }
+        list.splice(at, 0, upd);
+      } else {
+        const j = list.findIndex((x) => x.id === s.id);
+        if (j >= 0) list[j] = upd;
+      }
+      save(isNew ? 'Tappa aggiunta' : 'Tappa aggiornata');
+      closeSheet();
+      renderAll();
+    });
+    return cleanup;
+  });
+}
+
+function dayTitleForm() {
+  openSheet(`<h2>Titolo giornata · ${esc(fmtDate(current))}</h2>
+    <form class="form-grid">${field('title', 'Titolo', curDay().title, { ph: 'es. Asakusa & Ueno' })}
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-close>Annulla</button>
+      <button class="btn primary">Salva</button></div></form>`, (root) => {
+    $('form', root).addEventListener('submit', (e) => {
+      e.preventDefault();
+      curDay().title = formData(root).title.trim();
+      save('Titolo salvato'); closeSheet(); renderAll();
+    });
+  });
+}
+
+/* =========================================================
+   VISTA GIAPPONESE
+   ========================================================= */
+function showJa(o) {
+  const parts = [];
+  if (o.nameJa) parts.push(`<div class="ja-label">目的地 · Destinazione</div><div class="ja-name" lang="ja">${esc(o.nameJa)}</div>`);
+  else parts.push(`<div class="ja-name">${esc(o.name)}</div>`);
+  if (o.addressJa) parts.push(`<div><div class="ja-label">住所 · Indirizzo</div><div class="ja-addr" lang="ja">${esc(o.addressJa)}</div></div>`);
+  if (o.exit) parts.push(`<div class="ja-exit">${esc(o.exit)}</div>`);
+  parts.push(`<div class="ja-phrase" lang="ja">ここへ行きたいです。<br>道を教えていただけますか？<small>Vorrei andare qui. Può indicarmi la strada?</small></div>`);
+  $('#jaContent').innerHTML = parts.join('');
+  $('#jaView').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function hideJa() { $('#jaView').hidden = true; document.body.style.overflow = ''; }
+
+/* =========================================================
+   LOGISTICA & PRENOTAZIONI
+   ========================================================= */
+const kv = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'empty'}">${val ? esc(val) : 'da definire'}</dd>`;
+
+function flightCard(key, title, icon) {
+  const f = state.flights[key];
+  const ok = f.airline && f.number && f.depTime;
+  return `<div class="panel lg-card">
+    <div class="lg-head"><span class="ico">${icon}</span><h3>${title}</h3><span class="tag ${ok ? 'ok' : ''}">${ok ? 'Prenotato' : 'Da prenotare'}</span></div>
+    <div class="flight-line">
+      <div class="ap">${esc(f.from || '???')}<small>${esc(fmtDate(f.depDate))} ${esc(f.depTime)}</small></div>
+      <div class="arrow"></div>
+      <div class="ap" style="text-align:right">${esc(f.to || '???')}<small>${esc(fmtDate(f.arrDate))} ${esc(f.arrTime)}</small></div>
+    </div>
+    <dl class="kv">${kv('Compagnia', f.airline)}${kv('Volo', f.number)}${f.notes ? kv('Note', f.notes) : ''}</dl>
+    <div class="lg-actions"><button class="btn small" data-edit-flight="${key}">✎ Modifica</button></div>
+  </div>`;
+}
+function hotelCard(h) {
+  const link = safeUrl(h.link), mlink = safeUrl(h.mapsLink) || mapsUrl(h, 'transit');
+  return `<div class="panel lg-card">
+    <div class="lg-head"><span class="ico">🏨</span><h3>${esc(h.city || 'Alloggio')}</h3><span class="tag ${h.name ? 'ok' : ''}">${h.name ? 'Prenotato' : 'Da prenotare'}</span></div>
+    <dl class="kv">
+      ${kv('Struttura', h.name)}${h.nameJa ? kv('Nome JA', h.nameJa) : ''}
+      ${kv('Indirizzo', h.address)}${kv('Uscita', h.exit)}
+      ${kv('Check-in', [fmtDate(h.checkInDate), h.checkInTime].filter(Boolean).join(' · '))}
+      ${kv('Check-out', [fmtDate(h.checkOutDate), h.checkOutTime].filter(Boolean).join(' · '))}
+      ${h.notes ? kv('Note', h.notes) : ''}
+    </dl>
+    <div class="lg-actions">
+      ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">🔗 Prenotazione</a>` : ''}
+      ${mlink ? `<a class="btn small" href="${esc(mlink)}" target="_blank" rel="noopener">📍 Maps</a>` : ''}
+      ${h.nameJa || h.addressJa ? `<button class="btn small" data-ja-hotel="${esc(h.id)}">あ JA</button>` : ''}
+      <button class="btn small" data-edit-hotel="${esc(h.id)}">✎ Modifica</button>
+    </div>
+  </div>`;
+}
+function renderLogistics() {
+  const hotels = [...state.hotels].sort((a, b) => (a.checkInDate || '9').localeCompare(b.checkInDate || '9'));
+  $('#logistics').innerHTML = `
+    <div class="section-label">Voli · 航空券</div>
+    ${flightCard('outbound', 'Andata', '🛫')}
+    ${flightCard('inbound', 'Ritorno', '🛬')}
+    <div class="section-label">Alloggi · 宿泊</div>
+    ${hotels.map(hotelCard).join('')}
+    <div style="padding:0 16px"><button class="btn block" data-add-hotel>＋ Aggiungi alloggio</button></div>`;
+}
+
+function flightForm(key) {
+  const f = state.flights[key];
+  openSheet(`<h2>Volo ${key === 'outbound' ? 'di andata' : 'di ritorno'}</h2>
+    <form class="form-grid" autocomplete="off">
+      <div class="two">${field('airline', 'Compagnia', f.airline, { ph: 'es. ITA Airways' })}${field('number', 'Codice volo', f.number, { ph: 'es. AZ786' })}</div>
+      <div class="two">${field('from', 'Da (aeroporto)', f.from, { ph: 'MXP' })}${field('to', 'A (aeroporto)', f.to, { ph: 'HND / NRT' })}</div>
+      <div class="two">${field('depDate', 'Data partenza', f.depDate, { type: 'date' })}${field('depTime', 'Ora partenza', f.depTime, { type: 'time' })}</div>
+      <div class="two">${field('arrDate', 'Data arrivo', f.arrDate, { type: 'date' })}${field('arrTime', 'Ora arrivo', f.arrTime, { type: 'time' })}</div>
+      ${field('notes', 'Note (PNR, terminal, bagagli…)', f.notes, { area: true })}
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-close>Annulla</button><button class="btn primary">Salva</button></div>
+    </form>`, (root) => {
+    $('form', root).addEventListener('submit', (e) => {
+      e.preventDefault();
+      const d = formData(root);
+      d.from = d.from.trim().toUpperCase(); d.to = d.to.trim().toUpperCase();
+      state.flights[key] = { ...f, ...d };
+      save('Volo salvato'); closeSheet(); renderLogistics();
+    });
+  });
+}
+
+function hotelForm(id) {
+  const isNew = !id;
+  const h = isNew
+    ? { id: uid('h'), city: '', name: '', nameJa: '', address: '', addressJa: '', exit: '', link: '', mapsLink: '', checkInDate: '', checkInTime: '15:00', checkOutDate: '', checkOutTime: '11:00', lat: null, lng: null, notes: '' }
+    : state.hotels.find((x) => x.id === id);
+  if (!h) return;
+  openSheet(`<h2>${isNew ? 'Nuovo alloggio' : 'Alloggio · ' + esc(h.city)}</h2>
+    <form class="form-grid" autocomplete="off">
+      ${field('city', 'Città / periodo', h.city, { ph: 'Tokyo', extra: 'required' })}
+      ${field('name', 'Nome struttura', h.name)}
+      ${field('nameJa', 'Nome giapponese', h.nameJa, { cls: 'ja-in', extra: 'lang="ja"' })}
+      ${field('address', 'Indirizzo', h.address)}
+      ${field('addressJa', 'Indirizzo giapponese', h.addressJa, { cls: 'ja-in', extra: 'lang="ja"' })}
+      ${field('exit', 'Uscita stazione consigliata', h.exit, { ph: 'es. Ginza Station – Exit A2' })}
+      <div class="two">${field('checkInDate', 'Check-in', h.checkInDate, { type: 'date' })}${field('checkInTime', 'Ora check-in', h.checkInTime, { type: 'time' })}</div>
+      <div class="two">${field('checkOutDate', 'Check-out', h.checkOutDate, { type: 'date' })}${field('checkOutTime', 'Ora check-out', h.checkOutTime, { type: 'time' })}</div>
+      ${field('link', 'Link prenotazione', h.link, { type: 'url', ph: 'https://…' })}
+      ${field('mapsLink', 'Link Google Maps', h.mapsLink, { type: 'url', ph: 'https://maps.app.goo.gl/…' })}
+      ${coordField(h)}
+      ${field('notes', 'Note', h.notes, { area: true })}
+      <div class="sheet-actions">
+        ${isNew ? '' : '<button type="button" class="btn ghost" data-del-hotel>🗑</button>'}
+        <button type="button" class="btn ghost" data-close>Annulla</button><button class="btn primary">Salva</button>
+      </div>
+    </form>`, (root) => {
+    const cleanup = mountCoordTools(root);
+    const form = $('form', root);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const d = formData(root);
+      let c = parseCoords(d.coords);
+      if (c === null) { toast('Coordinate non valide'); return; }
+      if (c.lat === null && d.mapsLink) c = parseCoords(d.mapsLink) || c; // prova dal link
+      delete d.coords;
+      const upd = { ...h, ...d, lat: c.lat, lng: c.lng };
+      if (isNew) state.hotels.push(upd); else state.hotels[state.hotels.findIndex((x) => x.id === h.id)] = upd;
+      save('Alloggio salvato'); closeSheet(); renderLogistics(); renderHotelTonight(); renderMap();
+    });
+    const del = $('[data-del-hotel]', root);
+    del && del.addEventListener('click', () => {
+      if (!confirm('Eliminare questo alloggio?')) return;
+      state.hotels = state.hotels.filter((x) => x.id !== h.id);
+      save('Alloggio eliminato'); closeSheet(); renderLogistics(); renderHotelTonight(); renderMap();
+    });
+    return cleanup;
+  });
+}
+
+/* =========================================================
+   BACKUP JSON
+   ========================================================= */
+async function exportBackup() {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  const name = `giappone-backup-${stamp}.json`;
+  const blob = new Blob([JSON.stringify({ app: 'japan-trip', exportedAt: new Date().toISOString(), state }, null, 2)], { type: 'application/json' });
+  // In modalità app (schermata Home) iOS gestisce meglio il foglio di condivisione
+  try {
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && window.matchMedia('(display-mode: standalone)').matches) {
+      await navigator.share({ files: [file], title: 'Backup viaggio Giappone' });
+      toast('Backup esportato');
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Backup scaricato');
+}
+function importBackup(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      const incoming = data.state || data;
+      if (!incoming || typeof incoming.days !== 'object') throw new Error('formato');
+      const nDays = Object.keys(incoming.days).length;
+      const nStops = Object.values(incoming.days).reduce((a, d) => a + ((d && d.stops) || []).length, 0);
+      if (!confirm(`Importare il backup?\n${nDays} giorni · ${nStops} tappe${data.exportedAt ? '\nEsportato: ' + new Date(data.exportedAt).toLocaleString('it-IT') : ''}\n\nI dati attuali verranno sostituiti.`)) return;
+      state = normalize(incoming);
+      save('Backup importato ✓');
+      if (!state.days[current]) current = allDates()[0];
+      renderAll(); renderModeSeg();
+    } catch (e) {
+      toast('File non valido');
+    }
+  };
+  r.readAsText(file);
+}
+function renderLastSaved() {
+  const el = $('#lastSaved');
+  if (el) el.textContent = state.updatedAt ? 'Ultima modifica: ' + new Date(state.updatedAt).toLocaleString('it-IT') : '';
+}
+function renderModeSeg() {
+  $$('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.settings.travelMode));
+}
+
+/* =========================================================
+   EVENTI
+   ========================================================= */
+function bind() {
+  $('#days').addEventListener('click', (e) => {
+    const b = e.target.closest('.day');
+    if (b) setDay(b.dataset.day);
+  });
+  $$('.tab[data-view]').forEach((t) => t.addEventListener('click', () => showView(t.dataset.view)));
+  $('#addStop').addEventListener('click', () => { if (activeView !== 'day') showView('day'); stopForm(null); });
+  $('#dayTitle').addEventListener('click', dayTitleForm);
+  $('#mapToggle').addEventListener('click', () => {
+    const w = $('#mapWrap');
+    w.classList.toggle('expanded');
+    $('#mapToggle').textContent = w.classList.contains('expanded') ? '⤡' : '⤢';
+    setTimeout(() => renderMap(), 280);
+  });
+  $('#sortByTime').addEventListener('click', () => {
+    const list = curDay().stops;
+    list.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    save('Ordinate per orario'); renderAll();
+  });
+
+  $('#stops').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const li = b.closest('.stop');
+    const list = curDay().stops;
+    const i = list.findIndex((s) => s.id === li.dataset.id);
+    if (i < 0) return;
+    const s = list[i];
+    switch (b.dataset.act) {
+      case 'done':
+        s.done = !s.done;
+        if (navigator.vibrate) navigator.vibrate(12);
+        save(); renderAll(); break;
+      case 'expand':
+        b.parentElement.classList.toggle('open');
+        b.textContent = b.parentElement.classList.contains('open') ? 'Riduci ▴' : 'Mostra tutto ▾'; break;
+      case 'ja': showJa(s); break;
+      case 'edit': stopForm(s); break;
+      case 'up': if (i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; save(); renderAll(); } break;
+      case 'down': if (i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; save(); renderAll(); } break;
+      case 'del':
+        if (confirm(`Eliminare "${s.name}"?`)) { list.splice(i, 1); save('Tappa eliminata'); renderAll(); }
+        break;
+    }
+  });
+
+  $('#hotelTonight').addEventListener('click', () => showView('logistics'));
+  $('#logistics').addEventListener('click', (e) => {
+    const t = e.target;
+    const ef = t.closest('[data-edit-flight]'); if (ef) return flightForm(ef.dataset.editFlight);
+    const eh = t.closest('[data-edit-hotel]'); if (eh) return hotelForm(eh.dataset.editHotel);
+    const jh = t.closest('[data-ja-hotel]'); if (jh) return showJa(state.hotels.find((h) => h.id === jh.dataset.jaHotel));
+    if (t.closest('[data-add-hotel]')) return hotelForm(null);
+  });
+
+  $('#sheetBackdrop').addEventListener('click', closeSheet);
+  $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+  $('#jaClose').addEventListener('click', hideJa);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); hideJa(); } });
+
+  $('#exportBtn').addEventListener('click', exportBackup);
+  $('#importFile').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) importBackup(f); e.target.value = ''; });
+  $('#modeSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (!b) return;
+    state.settings.travelMode = b.dataset.mode;
+    save('Modalità: ' + (b.dataset.mode === 'walking' ? 'a piedi' : 'mezzi pubblici'));
+    renderModeSeg(); renderStops();
+  });
+  $('#resetBtn').addEventListener('click', () => {
+    if (!confirm('Sostituire TUTTI i dati con quelli di esempio? Esporta prima un backup se ti servono.')) return;
+    state = normalize(clone(SEED));
+    save('Dati di esempio ripristinati'); current = '2027-05-10'; renderAll();
+  });
+}
+
+/* =========================================================
+   AVVIO
+   ========================================================= */
+bind();
+initMap();
+renderAll();
+showView('day');
+requestAnimationFrame(() => {
+  const el = $(`.day[data-day="${current}"]`);
+  el && el.scrollIntoView({ inline: 'center', block: 'nearest' });
+});
+if (!localStorage.getItem(KEY)) save();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        nw && nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) toast('Nuova versione: riapri l\'app per aggiornare');
+        });
+      });
+    }).catch((e) => console.warn('SW non registrato', e));
+  });
+}

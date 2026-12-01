@@ -1,0 +1,29 @@
+# 旅 Giappone · 9–23 Maggio 2027
+
+PWA personale, offline-first, per il viaggio in Giappone (andata e ritorno Milano Malpensa).
+Dark/minimal, pensata per una mano sola su iPhone (Safari → Condividi → **Aggiungi a schermata Home**).
+
+## Funzioni
+- **Itinerario giornaliero** 9–23 Maggio: barra dei giorni in basso, card per tappa con orario, categoria (Visita · Passeggiata · Ristorante · Spostamento), nome IT/EN + 日本語, uscita stazione, percorso a piedi, focus cibo (proteine nobili), checkbox "Fatto".
+- **Mappa** Leaflet + CARTO Dark Matter con i marker numerati del giorno e l'hotel della notte.
+- **Editing completo**: aggiungi / modifica / elimina / riordina tappe; coordinate da "lat, lng", link Google Maps, GPS o tocco sulla mappa.
+- **Azioni rapide**: "Google Maps" (indicazioni a piedi o con i mezzi) e "Giapponese" (schermo intero ad alto contrasto per tassisti e personale).
+- **Logistica & Prenotazioni**: voli andata/ritorno e alloggi per città (check-in/out, uscita stazione, link).
+- **Backup**: esporta/importa JSON (scheda *Dati*). Tutti i dati vivono in `localStorage` del dispositivo.
+
+## Struttura
+```
+index.html          shell dell'app
+manifest.json       manifest PWA
+sw.js               service worker (app shell offline + cache tessere mappa)
+css/style.css       stile dark/minimal
+js/app.js           logica (store, render, form, mappa, backup)
+js/data.js          dati iniziali (10–11 Maggio Tokyo precaricati)
+vendor/leaflet/     Leaflet 1.9.4 locale (funziona offline)
+icons/              icona SVG + PNG 180/192/512 (apple-touch-icon)
+```
+
+## Note
+- Le tessere della mappa vengono salvate mentre le visualizzi: apri ogni giornata con il Wi-Fi prima di uscire.
+- Modificare `js/data.js` cambia solo i dati del **primo avvio** (o dopo "Ripristina dati di esempio").
+- Dopo un aggiornamento del codice, chiudi e riapri l'app per caricare la nuova versione (aggiorna `VERSION` in `sw.js` a ogni rilascio).

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>旅 Japan Trip</title>
+  <meta name="theme-color" content="#0e0e10">
+  <meta name="description" content="Itinerario personale Giappone, 9–23 Maggio. Offline-first.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Giappone">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- HEADER (sola lettura: niente controlli critici in alto) -->
+    <header class="topbar">
+      <div class="brand"><span class="brand-ja">旅</span><span class="brand-txt">Giappone</span></div>
+      <div class="day-head">
+        <div class="day-date" id="dayDate"></div>
+        <button class="day-title" id="dayTitle" aria-label="Rinomina giornata"></button>
+      </div>
+      <div class="progress" id="dayProgress" aria-label="Avanzamento"></div>
+    </header>
+
+    <main id="main">
+      <!-- VISTA GIORNO -->
+      <section id="view-day" class="view active">
+        <div class="map-wrap" id="mapWrap">
+          <div id="map" class="map" role="img" aria-label="Mappa tappe del giorno"></div>
+          <button class="map-toggle" id="mapToggle" aria-label="Espandi mappa">⤢</button>
+        </div>
+        <div id="hotelTonight"></div>
+        <ol class="stops" id="stops"></ol>
+        <div class="day-tools">
+          <button class="btn ghost" id="sortByTime">↕︎ Ordina per orario</button>
+        </div>
+      </section>
+
+      <!-- VISTA LOGISTICA -->
+      <section id="view-logistics" class="view">
+        <h2 class="view-title">Logistica &amp; Prenotazioni <span class="ja">手配</span></h2>
+        <div id="logistics"></div>
+      </section>
+
+      <!-- VISTA ALTRO -->
+      <section id="view-more" class="view">
+        <h2 class="view-title">Dati &amp; Impostazioni <span class="ja">設定</span></h2>
+        <div class="panel">
+          <h3>Backup</h3>
+          <p class="muted">Tutto è salvato solo su questo iPhone (localStorage). Esporta un backup prima del viaggio e dopo modifiche importanti.</p>
+          <button class="btn primary block" id="exportBtn">⬇︎ Esporta Backup JSON</button>
+          <label class="btn block" for="importFile">⬆︎ Importa Backup JSON</label>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <p class="muted small" id="lastSaved"></p>
+        </div>
+        <div class="panel">
+          <h3>Google Maps</h3>
+          <p class="muted">Modalità predefinita per il pulsante "Apri su Google Maps".</p>
+          <div class="seg" id="modeSeg">
+            <button data-mode="walking">🚶 A piedi</button>
+            <button data-mode="transit">🚇 Mezzi</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Mappe offline</h3>
+          <p class="muted">Le tessere della mappa vengono salvate mentre navighi. Apri ogni giornata con il Wi-Fi dell'hotel per averle offline.</p>
+        </div>
+        <div class="panel danger">
+          <h3>Reset</h3>
+          <button class="btn block" id="resetBtn">Ripristina dati di esempio</button>
+        </div>
+        <p class="muted small center">Mappa © OpenStreetMap contributors © CARTO · Leaflet</p>
+      </section>
+    </main>
+
+    <!-- BARRA INFERIORE: giorni + navigazione (thumb zone) -->
+    <nav class="bottom">
+      <div class="days" id="days" role="tablist" aria-label="Giorni"></div>
+      <div class="tabs">
+        <button class="tab active" data-view="day"><span class="ico">日</span><span>Giorno</span></button>
+        <button class="tab" data-view="logistics"><span class="ico">✈︎</span><span>Logistica</span></button>
+        <button class="tab add" id="addStop" aria-label="Aggiungi tappa"><span class="plus">＋</span><span>Tappa</span></button>
+        <button class="tab" data-view="more"><span class="ico">⚙︎</span><span>Dati</span></button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- BOTTOM SHEET (form tappa / hotel / volo) -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
+    <div class="sheet-grip"></div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+
+  <!-- VISTA GIAPPONESE A SCHERMO INTERO -->
+  <div class="ja-view" id="jaView" hidden role="dialog" aria-modal="true">
+    <div class="ja-content" id="jaContent"></div>
+    <button class="ja-close" id="jaClose">Chiudi · 閉じる</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
