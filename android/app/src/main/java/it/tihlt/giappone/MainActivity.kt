@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -118,7 +119,8 @@ class MainActivity : ComponentActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
-                if (url.host?.endsWith("basemaps.cartocdn.com") == true) return tile(url)
+                val host = url.host ?: ""
+                if (host.endsWith("basemaps.cartocdn.com") || host.endsWith("tile.openstreetmap.org")) return tile(request)
                 return loader.shouldInterceptRequest(url)
             }
 
@@ -185,26 +187,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Tessere della mappa salvate su disco: restano disponibili offline. */
-    private fun tile(url: Uri): WebResourceResponse? {
+    /**
+     * Tessere della mappa salvate su disco: restano disponibili offline.
+     * Se il download non riesce si restituisce null e la WebView scarica la tessera
+     * da sola (come un normale browser), così la mappa si vede comunque.
+     */
+    private fun tile(request: WebResourceRequest): WebResourceResponse? {
+        val url = request.url
         val dir = File(filesDir, "tiles").apply { mkdirs() }
-        val f = File(dir, url.toString().hashCode().toUInt().toString(16) + "_" + (url.lastPathSegment ?: "t"))
-        if (!f.exists() || f.length() == 0L) {
-            val ok = runCatching {
-                val c = URL(url.toString()).openConnection() as HttpURLConnection
-                c.connectTimeout = 8000; c.readTimeout = 10000
-                c.setRequestProperty("User-Agent", "GiapponeApp/1.0 (Android)")
-                if (c.responseCode == 200) {
-                    val tmp = File(dir, f.name + ".tmp")
-                    c.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
-                    tmp.renameTo(f)
-                } else false
-            }.getOrDefault(false)
-            if (ok != true) return WebResourceResponse("image/png", null, 504, "Offline", mapOf("Access-Control-Allow-Origin" to "*"), null)
-        }
-        return WebResourceResponse("image/png", null, 200, "OK",
-            mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "max-age=31536000"), FileInputStream(f))
+        val name = (url.host ?: "t").substringBefore('.') + "_" +
+            url.toString().hashCode().toUInt().toString(16) + "_" + (url.lastPathSegment ?: "t")
+        val f = File(dir, name)
+        if (f.exists() && f.length() > 0L) return tileResponse(f)
+        val ok = runCatching {
+            val c = URL(url.toString()).openConnection() as HttpURLConnection
+            c.connectTimeout = 8000; c.readTimeout = 12000
+            c.instanceFollowRedirects = true
+            // stesse intestazioni del browser (User-Agent, Referer, Accept…)
+            request.requestHeaders.forEach { (k, v) -> runCatching { c.setRequestProperty(k, v) } }
+            if (c.getRequestProperty("User-Agent").isNullOrBlank()) c.setRequestProperty("User-Agent", web.settings.userAgentString)
+            c.setRequestProperty("Referer", "$origin/")
+            val code = c.responseCode
+            if (code == 200) {
+                val tmp = File(dir, "$name.tmp")
+                c.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                tmp.length() > 0 && tmp.renameTo(f)
+            } else {
+                Log.w("Giappone", "Tessera $url -> HTTP $code"); c.disconnect(); false
+            }
+        }.onFailure { Log.w("Giappone", "Tessera $url: $it") }.getOrDefault(false)
+        return if (ok) tileResponse(f) else null
     }
+
+    private fun tileResponse(f: File) = WebResourceResponse(
+        if (f.name.endsWith(".jpg")) "image/jpeg" else "image/png", null, 200, "OK",
+        mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "max-age=31536000"),
+        FileInputStream(f)
+    )
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
 

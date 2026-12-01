@@ -225,10 +225,33 @@ const TILE_OPTS = {
 };
 const CAT_COLORS = { visit: '#6d8be0', walk: '#8fb173', food: '#d9432f', move: '#9a958c' };
 
+// Tessere di riserva se CARTO non risponde: OpenStreetMap, scurita via CSS
+const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_OPTS = { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' };
+let useOsm = false;
+function addTiles(m) {
+  if (useOsm) {
+    m.getContainer().classList.add('osm-dark');
+    return L.tileLayer(OSM_URL, OSM_OPTS).addTo(m);
+  }
+  const layer = L.tileLayer(TILE_URL, TILE_OPTS).addTo(m);
+  let ok = 0, bad = 0;
+  layer.on('tileload', () => { ok++; });
+  layer.on('tileerror', () => {
+    bad++;
+    if (!ok && bad >= 4 && !useOsm) {
+      useOsm = true;
+      m.removeLayer(layer);
+      addTiles(m);
+    }
+  });
+  return layer;
+}
+
 function initMap() {
   if (!window.L) { $('#mapWrap').hidden = true; return; }
   map = L.map('map', { zoomControl: false, attributionControl: true, tap: true }).setView([35.6812, 139.7671], 12);
-  L.tileLayer(TILE_URL, TILE_OPTS).addTo(map);
+  addTiles(map);
   markers = L.layerGroup().addTo(map);
 }
 function pinIcon(label, color, extra = '') {
@@ -360,7 +383,7 @@ function mountCoordTools(root) {
         const cur = parseCoords(input.value);
         const center = cur && cur.lat !== null ? [cur.lat, cur.lng] : (map ? map.getCenter() : [35.6812, 139.7671]);
         pmap = L.map(el, { zoomControl: true }).setView(center, 15);
-        L.tileLayer(TILE_URL, TILE_OPTS).addTo(pmap);
+        addTiles(pmap);
         if (cur && cur.lat !== null) pmark = L.marker(center).addTo(pmap);
         pmap.on('click', (ev) => setVal(ev.latlng.lat, ev.latlng.lng));
         setTimeout(() => pmap.invalidateSize(), 80);

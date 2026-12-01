@@ -1,5 +1,5 @@
 /* Service worker: app shell in cache (offline-first) + tessere mappa salvate durante l'uso. */
-const VERSION = 'jt-v2';
+const VERSION = 'jt-v3';
 const SHELL = `${VERSION}-shell`;
 const TILES = 'jt-tiles';
 const MAX_TILES = 1500;

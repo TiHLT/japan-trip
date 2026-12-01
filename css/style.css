@@ -340,3 +340,6 @@ main { padding-bottom: calc(var(--nav-h) + 16px); }
 .cats .cat-food { color: var(--shu); } .cats .cat-move { color: var(--nezumi); }
 .cats span b { font-weight: 600; }
 .cats input:checked + span b { color: #111; }
+
+/* mappa di riserva OpenStreetMap resa scura */
+.osm-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
