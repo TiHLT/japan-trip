@@ -1,4 +1,5 @@
 import { SEED, TRIP_START, TRIP_END } from './data.js';
+import { findGuide } from './guide.js';
 
 /* =========================================================
    STORE — tutto in localStorage
@@ -195,6 +196,7 @@ function stopCard(s, i, n) {
       <a class="act maps" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : 'aria-disabled="true"'}>📍 Google Maps</a>
       <button class="act ja" data-act="ja" ${hasJa ? '' : 'aria-disabled="true"'}>あ Giapponese</button>
     </div>
+    ${s.cat !== 'move' || findGuide(s) ? `<button class="act story-btn" data-act="story">📖 Storia e curiosità${findGuide(s) || s.wiki ? '' : ' <small>· online</small>'}</button>` : ''}
     <div class="edit-row">
       <button data-act="up" ${i === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="Sposta su">↑</button>
       <button data-act="down" ${i === n - 1 ? 'disabled style="opacity:.3"' : ''} aria-label="Sposta giù">↓</button>
@@ -487,6 +489,157 @@ function showJa(o) {
 function hideJa() { $('#jaView').hidden = true; document.body.style.overflow = ''; }
 
 /* =========================================================
+   STORIA & CURIOSITÀ — scheda breve per ogni tappa
+   ========================================================= */
+let storyStop = null;
+let speakText = '';
+
+function showStory(stop) {
+  storyStop = stop;
+  const g = findGuide(stop);
+  renderStory(stop, g);
+  $('#storyView').hidden = false;
+  $('#storyView').scrollTop = 0;
+  $('#storyBody').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  if (!g && !stop.wiki) loadWiki(stop, false);
+}
+function hideStory() {
+  stopSpeak();
+  $('#storyView').hidden = true;
+  document.body.style.overflow = '';
+  storyStop = null;
+}
+
+function renderStory(stop, g, state) {
+  const c = CATS[stop.cat] || CATS.visit;
+  const body = $('#storyBody');
+  if (g) {
+    const typeLbl = g.type === 'cibo' ? '🍣 Il piatto' : `${c.icon} Il luogo`;
+    body.innerHTML = `
+      <div class="st-hero">
+        <span class="st-chip">${typeLbl}</span>
+        <div class="st-ja" lang="ja">${esc(g.ja)}</div>
+        <h2 class="st-title">${esc(g.title)}</h2>
+        ${stop.name && stop.name !== g.title ? `<div class="st-sub">Tappa: ${esc(stop.name)}</div>` : ''}
+      </div>
+      <section class="st-sec"><h3>In breve</h3><p class="st-brief">${esc(g.brief)}</p></section>
+      ${g.facts && g.facts.length ? `<section class="st-sec"><h3>Numeri chiave</h3><div class="st-facts">
+        ${g.facts.map(([k, v]) => `<div class="st-fact"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></section>` : ''}
+      ${g.know && g.know.length ? `<section class="st-sec"><h3>Cosa sapere</h3><ol class="st-know">
+        ${g.know.map((k) => `<li>${esc(k)}</li>`).join('')}</ol></section>` : ''}
+      ${g.curiosity ? `<section class="st-box curio"><h3>✦ Curiosità</h3><p>${esc(g.curiosity)}</p></section>` : ''}
+      ${g.tip ? `<section class="st-box tip"><h3>➜ Consiglio</h3><p>${esc(g.tip)}</p></section>` : ''}
+      <p class="st-src">Fonte: guida integrata dell'app · disponibile offline</p>`;
+    speakText = [g.title + '.', g.brief, ...(g.know || []), g.curiosity ? 'Curiosità: ' + g.curiosity : '', g.tip ? 'Consiglio: ' + g.tip : ''].filter(Boolean).join(' ');
+    $('#storySpeak').disabled = false;
+    return;
+  }
+  const head = `<div class="st-hero"><span class="st-chip">${c.icon} ${c.label}</span>
+      ${stop.nameJa ? `<div class="st-ja" lang="ja">${esc(stop.nameJa)}</div>` : ''}
+      <h2 class="st-title">${esc(stop.name || 'Tappa')}</h2></div>`;
+  const w = stop.wiki;
+  if (w && w.extract) {
+    const url = safeUrl(w.url);
+    body.innerHTML = `${head}
+      <section class="st-sec"><h3>In breve</h3><p class="st-brief">${esc(w.extract)}</p></section>
+      ${w.title && w.title.toLowerCase() !== (stop.name || '').toLowerCase() ? `<p class="st-src">Voce trovata: <b>${esc(w.title)}</b> — se non è il posto giusto, controlla il nome della tappa.</p>` : ''}
+      <div class="st-row">
+        ${url ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener">Leggi su Wikipedia</a>` : ''}
+        <button class="btn small ghost" data-wiki="retry">↻ Aggiorna</button>
+      </div>
+      <p class="st-src">Fonte: Wikipedia (${esc(w.lang)}) · salvata sul telefono per l'uso offline</p>`;
+    speakText = `${w.title}. ${w.extract}`;
+    $('#storySpeak').disabled = false;
+    return;
+  }
+  speakText = '';
+  $('#storySpeak').disabled = true;
+  if (state === 'loading') {
+    body.innerHTML = `${head}<div class="st-empty"><span class="spin"></span>Cerco la storia di questo posto…</div>`;
+  } else {
+    const msg = state === 'offline' ? 'Sei offline: collegati a internet una volta per scaricare la scheda, poi resterà salvata.'
+      : state === 'notfound' ? 'Non ho trovato una scheda per questo posto. Prova ad aggiungere il nome in inglese o giapponese nella tappa.'
+      : 'Nessuna scheda disponibile per questa tappa.';
+    body.innerHTML = `${head}<div class="st-empty">${msg}<br><button class="btn small" data-wiki="retry" style="margin-top:14px">↻ Riprova</button></div>`;
+  }
+}
+
+async function wikiSummary(lang, query) {
+  const api = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch=${encodeURIComponent(query)}`;
+  const r = await fetch(api);
+  if (!r.ok) throw new Error('http');
+  const j = await r.json();
+  const hit = j.query && j.query.search && j.query.search[0];
+  if (!hit) return null;
+  const sr = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`);
+  if (!sr.ok) return null;
+  const sj = await sr.json();
+  if (!sj.extract || sj.type === 'disambiguation') return null;
+  // tiene il testo breve: massimo 4 frasi
+  const sentences = sj.extract.match(/[^.!?。]+[.!?。]+/g) || [sj.extract];
+  return {
+    lang, title: sj.title, extract: sentences.slice(0, 4).join(' ').trim(),
+    url: (sj.content_urls && sj.content_urls.mobile && sj.content_urls.mobile.page) || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(sj.title)}`,
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+async function loadWiki(stop, force) {
+  if (!force && stop.wiki) return;
+  if (!navigator.onLine) { renderStory(stop, null, 'offline'); return; }
+  renderStory(stop, null, 'loading');
+  const clean = (t) => String(t || '').replace(/\(.*?\)|–.*$|-\s.*$/g, '').replace(/→.*/, '').trim();
+  const tries = [['it', clean(stop.name)], ['en', clean(stop.name)], ['ja', stop.nameJa]].filter(([, q]) => q);
+  let res = null;
+  try {
+    for (const [lang, q] of tries) { res = await wikiSummary(lang, q); if (res) break; }
+  } catch (e) {
+    if (storyStop === stop) renderStory(stop, null, 'offline');
+    return;
+  }
+  if (res) {
+    stop.wiki = res;
+    save();
+    renderStops();
+  }
+  if (storyStop === stop) renderStory(stop, null, res ? undefined : 'notfound');
+}
+
+/* ---------- Lettura ad alta voce ---------- */
+let speaking = false;
+function setSpeakBtn(on) {
+  speaking = on;
+  $('#storySpeak').innerHTML = on ? '■ Stop' : '🔊 Ascolta';
+  $('#storySpeak').classList.toggle('on', on);
+}
+function toggleSpeak() {
+  if (speaking) { stopSpeak(); return; }
+  if (!speakText) return;
+  if (window.AndroidBridge && window.AndroidBridge.speak) {
+    window.AndroidBridge.speak(speakText);
+    setSpeakBtn(true);
+    return;
+  }
+  if (!('speechSynthesis' in window)) { toast('Lettura vocale non disponibile'); return; }
+  const u = new SpeechSynthesisUtterance(speakText);
+  u.lang = 'it-IT';
+  u.rate = 1;
+  const voice = speechSynthesis.getVoices().find((v) => /^it[-_]/i.test(v.lang));
+  if (voice) u.voice = voice;
+  u.onend = u.onerror = () => setSpeakBtn(false);
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+  setSpeakBtn(true);
+}
+function stopSpeak() {
+  if (window.AndroidBridge && window.AndroidBridge.stopSpeak) window.AndroidBridge.stopSpeak();
+  else if ('speechSynthesis' in window) speechSynthesis.cancel();
+  setSpeakBtn(false);
+}
+window.__onSpeakEnd = () => setSpeakBtn(false);
+
+/* =========================================================
    LOGISTICA & PRENOTAZIONI
    ========================================================= */
 const kv = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'empty'}">${val ? esc(val) : 'da definire'}</dd>`;
@@ -701,6 +854,7 @@ function bind() {
         b.parentElement.classList.toggle('open');
         b.textContent = b.parentElement.classList.contains('open') ? 'Riduci ▴' : 'Mostra tutto ▾'; break;
       case 'ja': showJa(s); break;
+      case 'story': showStory(s); break;
       case 'edit': stopForm(s); break;
       case 'up': if (i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; save(); renderAll(); } break;
       case 'down': if (i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; save(); renderAll(); } break;
@@ -722,6 +876,12 @@ function bind() {
   $('#sheetBackdrop').addEventListener('click', closeSheet);
   $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
   $('#jaClose').addEventListener('click', hideJa);
+  $('#storyClose').addEventListener('click', hideStory);
+  $('#storySpeak').addEventListener('click', toggleSpeak);
+  $('#storyBody').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wiki]');
+    if (b && storyStop) loadWiki(storyStop, b.dataset.wiki === 'retry');
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); hideJa(); } });
 
   $('#exportBtn').addEventListener('click', exportBackup);
@@ -757,6 +917,7 @@ if (!localStorage.getItem(KEY)) save();
 // Tasto Indietro: chiude prima schermo giapponese / pannello / altre schede
 window.__back = () => {
   if (!$('#jaView').hidden) { hideJa(); return true; }
+  if (!$('#storyView').hidden) { hideStory(); return true; }
   if (!$('#sheet').hidden) { closeSheet(); return true; }
   if (activeView !== 'day') { showView('day'); return true; }
   return false;

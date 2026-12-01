@@ -1,12 +1,12 @@
 /* Service worker: app shell in cache (offline-first) + tessere mappa salvate durante l'uso. */
-const VERSION = 'jt-v3';
+const VERSION = 'jt-v4';
 const SHELL = `${VERSION}-shell`;
 const TILES = 'jt-tiles';
 const MAX_TILES = 1500;
 
 const ASSETS = [
   './', './index.html', './manifest.json',
-  './css/style.css', './js/app.js', './js/data.js',
+  './css/style.css', './js/app.js', './js/data.js', './js/guide.js',
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css',
   './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png',
   './vendor/leaflet/images/marker-shadow.png', './vendor/leaflet/images/layers.png', './vendor/leaflet/images/layers-2x.png',

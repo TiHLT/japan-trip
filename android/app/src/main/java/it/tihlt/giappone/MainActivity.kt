@@ -8,6 +8,9 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 import android.util.Log
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -47,6 +50,11 @@ class MainActivity : ComponentActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var geoOrigin: String? = null
     private var geoCallback: GeolocationPermissions.Callback? = null
+
+    // Lettura vocale delle schede "Storia" (la WebView non ha speechSynthesis)
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingSpeak: String? = null
 
     // Salva il backup dove sceglie l'utente (Download, Drive…)
     private val createDoc = registerForActivityResult(
@@ -174,6 +182,44 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(startUrl)
     }
 
+    override fun onDestroy() {
+        tts?.stop(); tts?.shutdown(); tts = null
+        super.onDestroy()
+    }
+
+    private fun speak(text: String) {
+        val engine = tts
+        if (engine == null) {
+            pendingSpeak = text
+            tts = TextToSpeech(this) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS
+                if (ttsReady) {
+                    tts?.language = Locale.ITALIAN
+                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) {}
+                        override fun onDone(id: String?) { if (id == "end") js("window.__onSpeakEnd && window.__onSpeakEnd()") }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(id: String?) { js("window.__onSpeakEnd && window.__onSpeakEnd()") }
+                    })
+                    pendingSpeak?.let { speakNow(it) }
+                } else {
+                    js("window.__onSpeakEnd && window.__onSpeakEnd()")
+                    Toast.makeText(this, "Sintesi vocale non disponibile", Toast.LENGTH_SHORT).show()
+                }
+                pendingSpeak = null
+            }
+        } else if (ttsReady) speakNow(text) else pendingSpeak = text
+    }
+
+    private fun speakNow(text: String) {
+        // il motore ha un limite di lunghezza: si divide per frasi
+        val parts = text.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
+        parts.forEachIndexed { i, p ->
+            tts?.speak(p, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null,
+                if (i == parts.lastIndex) "end" else "p$i")
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
@@ -228,6 +274,12 @@ class MainActivity : ComponentActivity() {
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
 
     inner class Bridge {
+        @JavascriptInterface
+        fun speak(text: String) { runOnUiThread { this@MainActivity.speak(text) } }
+
+        @JavascriptInterface
+        fun stopSpeak() { runOnUiThread { tts?.stop() } }
+
         @JavascriptInterface
         fun saveFile(name: String, content: String) {
             runOnUiThread {

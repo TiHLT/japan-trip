@@ -343,3 +343,57 @@ main { padding-bottom: calc(var(--nav-h) + 16px); }
 
 /* mappa di riserva OpenStreetMap resa scura */
 .osm-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+
+/* ---------- Storia & curiosità ---------- */
+.act.story-btn {
+  width: 100%; margin-top: 8px; background: transparent; border-color: var(--kin); color: var(--kin);
+}
+.act.story-btn small { font-weight: 400; opacity: .7; margin-left: 4px; }
+.story {
+  position: fixed; inset: 0; z-index: 1500; background: var(--sumi);
+  display: flex; flex-direction: column; animation: up .22s ease;
+}
+.story-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(var(--safe-t) + 18px) 18px 24px; }
+.story-bar {
+  flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  padding: 12px 16px calc(var(--safe-b) + 12px); border-top: 1px solid var(--line); background: var(--sumi-2);
+}
+.story-bar .btn { min-height: 54px; }
+.story-bar #storySpeak.on { background: var(--washi); color: var(--sumi); }
+.story-bar #storySpeak:disabled { opacity: .35; }
+.st-hero { padding: 8px 0 18px; border-bottom: 1px solid var(--line); margin-bottom: 6px; position: relative; }
+.st-hero::after {
+  content: ""; position: absolute; right: 0; top: 4px; width: 54px; height: 54px; border-radius: 50%;
+  background: var(--shu); opacity: .9;
+}
+.st-chip { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--kin); border: 1px solid var(--kin); border-radius: 999px; padding: 3px 10px; }
+.st-ja { font-family: var(--font-ja); font-size: 34px; line-height: 1.2; margin-top: 14px; padding-right: 64px; }
+.st-title { font-size: 22px; margin: 6px 0 0; font-weight: 600; }
+.st-sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+.st-sec { margin-top: 18px; }
+.st-sec h3, .st-box h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.st-brief { margin: 0; font-size: 17.5px; line-height: 1.55; }
+.st-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.st-fact { background: var(--sumi-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.st-fact span { display: block; font-size: 11.5px; color: var(--muted); }
+.st-fact b { display: block; font-size: 15px; margin-top: 2px; line-height: 1.3; }
+.st-know { margin: 0; padding: 0; list-style: none; counter-reset: k; }
+.st-know li { counter-increment: k; position: relative; padding: 0 0 12px 36px; font-size: 15.5px; line-height: 1.5; color: #d8d2c6; }
+.st-know li::before {
+  content: counter(k); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%;
+  border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--washi);
+}
+.st-box { margin-top: 14px; padding: 14px; border-radius: 14px; }
+.st-box p { margin: 0; font-size: 15.5px; line-height: 1.5; }
+.st-box.curio { background: rgba(201,164,92,.1); border: 1px solid rgba(201,164,92,.35); }
+.st-box.curio h3 { color: var(--kin); }
+.st-box.tip { background: var(--shu-soft); border: 1px solid rgba(217,67,47,.35); }
+.st-box.tip h3 { color: #f08a75; }
+.st-src { color: var(--muted); font-size: 12.5px; margin-top: 18px; }
+.st-row { display: flex; gap: 8px; margin-top: 14px; }
+.st-empty { text-align: center; color: var(--muted); padding: 40px 10px; line-height: 1.6; }
+.spin { display: block; width: 28px; height: 28px; margin: 0 auto 12px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--shu); animation: rot .8s linear infinite; }
+@keyframes rot { to { transform: rotate(360deg); } }
+
+/* i controlli di Leaflet restano dentro il riquadro mappa (non sopra l'intestazione) */
+.map-wrap { isolation: isolate; z-index: 0; }
