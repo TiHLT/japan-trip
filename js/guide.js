@@ -32,7 +32,7 @@ export const GUIDE = [
   },
   {
     id: 'shibuya', type: 'luogo', title: 'Shibuya Crossing e Hachiko', ja: '渋谷スクランブル交差点・ハチ公',
-    keys: ['ハチ公', '渋谷スクランブル', 'hachiko', 'hachikō', 'shibuya crossing', 'scramble'],
+    keys: ['ハチ公', '渋谷スクランブル', 'SHIBUYA SKY', '渋谷スカイ', 'hachiko', 'hachikō', 'shibuya crossing', 'shibuya sky', 'scramble'],
     brief: 'L\'incrocio pedonale più famoso del mondo: a ogni verde migliaia di persone attraversano in tutte le direzioni contemporaneamente. Accanto c\'è la statua di Hachiko, il cane simbolo di fedeltà.',
     facts: [['Statua di Hachiko', '1934, rifatta nel 1948'], ['Attesa del cane', 'circa 10 anni'], ['Morte di Hachiko', '1935']],
     know: [
@@ -136,7 +136,7 @@ export const GUIDE = [
   },
   {
     id: 'tsukiji', type: 'luogo', title: 'Mercato esterno di Tsukiji', ja: '築地場外市場',
-    keys: ['築地', 'tsukiji'],
+    keys: ['築地', '豊洲', 'tsukiji', 'toyosu'],
     brief: 'Il grande mercato all\'ingrosso del pesce si è trasferito a Toyosu nel 2018, ma qui è rimasto il mercato esterno: centinaia di banchi di pesce, sushi e cibo di strada.',
     facts: [['Banchi', 'circa 460'], ['Asta del tonno', 'ora a Toyosu']],
     know: [
@@ -190,7 +190,7 @@ export const GUIDE = [
   },
   {
     id: 'kiyomizu', type: 'luogo', title: 'Kiyomizu-dera', ja: '清水寺',
-    keys: ['清水寺', 'kiyomizu'],
+    keys: ['清水寺', '三年坂', '二年坂', '八坂の塔', 'kiyomizu', 'sannenzaka'],
     brief: 'Tempio sulla collina orientale di Kyoto, famoso per la grande terrazza di legno sospesa sul bosco, con vista sulla città.',
     facts: [['Fondazione', '778'], ['Padiglione attuale', '1633'], ['Terrazza', 'circa 13 m di altezza'], ['UNESCO', '1994']],
     know: [
@@ -203,7 +203,7 @@ export const GUIDE = [
   },
   {
     id: 'arashiyama', type: 'luogo', title: 'Arashiyama e il bosco di bambù', ja: '嵐山・竹林の小径',
-    keys: ['嵐山', '竹林', 'arashiyama', 'bamboo', 'bambù'],
+    keys: ['嵐山', '竹林', '大河内山荘', 'arashiyama', 'bamboo', 'bambù', 'okochi'],
     brief: 'Zona a ovest di Kyoto amata dai nobili fin dall\'antichità, famosa per il sentiero tra altissime canne di bambù, il ponte Togetsukyo e il tempio Tenryu-ji.',
     facts: [['Tenryu-ji', 'fondato nel 1339'], ['Bambù', 'fino a 20 m di altezza']],
     know: [
@@ -229,7 +229,7 @@ export const GUIDE = [
   },
   {
     id: 'gion', type: 'luogo', title: 'Gion', ja: '祇園',
-    keys: ['祇園', '花見小路', 'gion', 'hanamikoji'],
+    keys: ['祇園', '花見小路', '八坂神社', 'gion', 'hanamikoji', 'yasaka jinja'],
     brief: 'Il quartiere delle geiko (le geisha di Kyoto) e delle maiko, le apprendiste. Case di legno, sale da tè e stradine lastricate.',
     facts: [['Origine', 'periodo Edo, attorno al santuario Yasaka'], ['Strada principale', 'Hanamikoji']],
     know: [
@@ -391,7 +391,7 @@ export const GUIDE = [
   /* ======================= CIBO ======================= */
   {
     id: 'wagyu', type: 'cibo', title: 'Wagyu e grado A5', ja: '和牛',
-    keys: ['和牛', '今半', 'すき焼き', 'wagyu', 'sukiyaki', 'kuroge', 'a5'],
+    keys: ['和牛', '今半', 'すき焼き', 'はふう', '松阪', 'wagyu', 'sukiyaki', 'kuroge', 'hafuu', 'matsusaka', 'a5'],
     brief: 'Wagyu significa "manzo giapponese". Il più pregiato è il Kuroge (manzo nero), famoso per la marezzatura, cioè le venature di grasso che si sciolgono in cottura.',
     facts: [['Lettera A–C', 'resa di carne dell\'animale'], ['Numero 1–5', 'qualità (5 = massimo)'], ['Kuroge', 'circa 9 wagyu su 10']],
     know: [
@@ -453,17 +453,294 @@ export const GUIDE = [
     ],
     curiosity: 'La tradizione dell\'unagi d\'estate nacque come idea pubblicitaria nel 1700.',
     tip: 'Scegli il livello "jō" o "toku-jō" per avere l\'anguilla intera.'
+  },
+
+  /* ======================= AGGIUNTE PROGRAMMA v2 ======================= */
+  {
+    id: 'yanaka', type: 'luogo', title: 'Yanaka', ja: '谷中',
+    keys: ['谷中', 'yanaka'],
+    brief: 'Quartiere di templi, botteghe e case basse in legno: una delle poche zone di Tokyo sopravvissute al terremoto del 1923 e ai bombardamenti del 1945. È la Tokyo «di una volta».',
+    facts: [['Templi', 'circa 70'], ['Cimitero', '1874, 10 ettari'], ['Yanaka Ginza', 'circa 170 m, 60 negozi']],
+    know: [
+      'Nel periodo Edo i templi furono spostati qui dal centro: per questo ce ne sono così tanti in poche strade.',
+      'Nel cimitero riposa l’ultimo shogun, Tokugawa Yoshinobu.',
+      'La scalinata Yuyake Dandan («gradini del tramonto») è famosa per la luce della sera e per i gatti.'
+    ],
+    curiosity: 'Yanaka è considerato il quartiere dei gatti: li trovi dipinti sulle insegne, in statuine di legno sui tetti e spesso vivi sulle scale.',
+    tip: 'Fai il giro senza fretta: è il contrario di Shibuya.'
+  },
+  {
+    id: 'akihabara', type: 'luogo', title: 'Akihabara', ja: '秋葉原',
+    keys: ['秋葉原', 'akihabara'],
+    brief: 'La «città elettrica»: nel dopoguerra un mercato di radio e componenti, oggi il centro di anime, manga, videogiochi ed elettronica.',
+    facts: [['Origine', 'mercato nero di componenti, anni ’40'], ['Nome', '«campo d’autunno»']],
+    know: [
+      'Il nome viene da un santuario contro gli incendi, Akiba, costruito dopo un grande rogo nel 1869.',
+      'Negli anni ’80 era il posto dove i giapponesi compravano elettrodomestici; poi sono arrivati computer e anime.',
+      'Ci sono negozi di videogiochi retrò con console e cartucce anni ’80–’90.'
+    ],
+    curiosity: 'Le sale giochi (game center) hanno piani interi di macchine pesca-peluche.',
+    tip: 'Nei negozi di elettronica chiedi il tax-free col passaporto.'
+  },
+  {
+    id: 'shinjuku', type: 'luogo', title: 'Shinjuku di sera', ja: '新宿',
+    keys: ['都庁', 'ゴールデン街', '歌舞伎町', 'golden gai', 'kabukicho', 'metropolitan government'],
+    brief: 'La stazione più trafficata del mondo e il quartiere della notte di Tokyo: grattacieli a ovest, neon e vicoli a est.',
+    facts: [['Passeggeri al giorno', 'oltre 3 milioni'], ['Municipio', '243 m, vista gratuita dal 45° piano'], ['Golden Gai', 'circa 200 bar minuscoli']],
+    know: [
+      'Il Municipio di Tokyo (Tocho) è stato progettato da Kenzo Tange e ricorda una cattedrale gotica.',
+      'Omoide Yokocho nacque come mercato nero dopo la guerra; i suoi vicoli di yakitori sono rimasti quasi uguali.',
+      'Nei bar della Golden Gai ci stanno 5–10 persone: alcuni chiedono un piccolo coperto.'
+    ],
+    curiosity: 'Sopra il cinema Toho di Kabukicho c’è una testa di Godzilla a grandezza «naturale» che ogni tanto ruggisce.',
+    tip: 'Kabukicho è sicura, ma ignora chi ti invita nei locali dalla strada.'
+  },
+  {
+    id: 'yakitori', type: 'cibo', title: 'Yakitori', ja: '焼き鳥',
+    keys: ['焼き鳥', '焼鳥', 'yakitori', '思い出横丁', 'ホッピー', 'omoide', 'hoppy'],
+    brief: 'Spiedini di pollo cotti sulla brace di carbone binchotan, che cuoce a lungo e senza fumo. Si usa ogni parte del pollo, ognuna con il suo nome.',
+    facts: [['Carbone', 'binchotan, quasi senza fumo'], ['Condimento', 'sale (shio) o salsa (tare)']],
+    know: [
+      'Momo è la coscia, negima coscia e porro, tsukune la polpetta, seseri il collo, sasami il filetto.',
+      'I migliori cuochi scelgono se servire ogni spiedino con sale o con salsa.',
+      'Negli izakaya si ordina pochi spiedini alla volta e si continua.'
+    ],
+    curiosity: 'Il tare di alcuni locali storici è «sempre lo stesso» da decenni: viene allungato ogni giorno senza mai buttarlo.',
+    tip: 'Per proteine magre chiedi sasami con wasabi; per gusto tsukune con tuorlo.'
+  },
+  {
+    id: 'teamlab', type: 'luogo', title: 'teamLab Planets', ja: 'チームラボプラネッツ',
+    keys: ['チームラボ', 'teamlab'],
+    brief: 'Museo di arte digitale «immersiva» del collettivo teamLab: si cammina scalzi dentro installazioni di luce, specchi e acqua.',
+    facts: [['Apertura', '2018'], ['Fine prevista', 'fine 2027'], ['Visita', 'circa 1,5–2 ore']],
+    know: [
+      'In alcune sale si cammina nell’acqua fino al ginocchio: le immagini reagiscono ai tuoi movimenti.',
+      'teamLab è un gruppo di artisti, ingegneri e programmatori fondato nel 2001.',
+      'C’è anche un giardino con migliaia di orchidee sospese che si alzano e si abbassano.'
+    ],
+    curiosity: 'Le opere non si ripetono mai uguali: sono generate in tempo reale dal computer.',
+    tip: 'Indossa pantaloni che si arrotolano sopra il ginocchio. Gli armadietti sono gratuiti.'
+  },
+  {
+    id: 'hamarikyu', type: 'luogo', title: 'Giardino Hamarikyu', ja: '浜離宮恩賜庭園',
+    keys: ['浜離宮', 'hamarikyu', '水上バス'],
+    brief: 'Giardino degli shogun Tokugawa affacciato sulla baia, con uno stagno di acqua di mare che sale e scende con la marea.',
+    facts: [['Origine', '1654'], ['Aperto al pubblico', '1946'], ['Casa da tè', 'Nakajima, sull’isola']],
+    know: [
+      'Era la villa al mare degli shogun, dove si cacciavano le anatre.',
+      'Lo stagno Shioiri è l’unico a Tokyo collegato al mare.',
+      'Dal pontile dentro il giardino parte il battello sul fiume Sumida verso Asakusa.'
+    ],
+    curiosity: 'Gli shogun bevevano il tè guardando le barche nella baia; oggi davanti hai i grattacieli di Shiodome.',
+    tip: 'Matcha con dolcetto alla casa da tè Nakajima: siediti sul tatami vicino alle finestre.'
+  },
+  {
+    id: 'ginza', type: 'luogo', title: 'Ginza e Kabukiza', ja: '銀座・歌舞伎座',
+    keys: ['歌舞伎座', 'kabukiza', 'kabuki'],
+    brief: 'Il quartiere elegante di Tokyo: grandi magazzini, gallerie e il teatro Kabukiza, la casa del kabuki.',
+    facts: [['Nome', '«posto dell’argento»'], ['Kabukiza', 'dal 1889, edificio attuale 2013']],
+    know: [
+      'Il nome viene dalla zecca dell’argento che qui aveva sede nel 1600.',
+      'Il kabuki è teatro del 1600 con soli attori uomini, trucco bianco e costumi spettacolari.',
+      'Con il biglietto per un singolo atto (hitomaku-mi) si vede uno spettacolo da circa un’ora.'
+    ],
+    curiosity: 'Durante le recite il pubblico grida il «nome d’arte» degli attori nei momenti chiave.',
+    tip: 'La terrazza di Ginza Six, al 13° piano, è gratuita.'
+  },
+  {
+    id: 'tokyostation', type: 'luogo', title: 'Stazione di Tokyo', ja: '東京駅',
+    keys: ['東京駅', 'tokyo station'],
+    brief: 'La stazione in mattoni rossi del 1914, restaurata come in origine nel 2012, con le cupole ricostruite.',
+    facts: [['Inaugurazione', '1914'], ['Restauro', '2012'], ['Binari', 'oltre 30']],
+    know: [
+      'Le cupole erano andate distrutte nel 1945 e sono state rifatte uguali agli originali.',
+      'Da qui partono quasi tutti gli Shinkansen verso nord e verso Kyoto e Osaka.',
+      'Sotto c’è un’intera città sotterranea di negozi e ristoranti.'
+    ],
+    curiosity: 'All’interno della stazione c’è un hotel storico, il Tokyo Station Hotel.',
+    tip: 'Dalla terrazza del KITTE la vedi per intero.'
+  },
+  {
+    id: 'hakonetrains', type: 'luogo', title: 'I treni di Hakone', ja: '箱根登山電車',
+    keys: ['箱根登山', 'ロマンスカー', 'romancecar'],
+    brief: 'Per salire a Hakone si usa il Romancecar da Tokyo e poi una ferrovia di montagna che si arrampica con le inversioni di marcia.',
+    facts: [['Ferrovia di montagna', 'dal 1919'], ['Pendenza massima', '8%'], ['Inversioni', '3 switchback']],
+    know: [
+      'Il treno sale da 100 a 550 m di quota cambiando direzione tre volte.',
+      'A giugno i binari sono costeggiati da ortensie in fiore.',
+      'L’Hakone Freepass copre treni, funicolare, funivia, battello e bus della zona.'
+    ],
+    curiosity: 'Le inversioni servono perché la montagna è troppo ripida per un tracciato normale.',
+    tip: 'Siediti vicino al finestrino e goditi la salita.'
+  },
+  {
+    id: 'hakone-openair', type: 'luogo', title: 'Hakone Open-Air Museum', ja: '箱根 彫刻の森美術館',
+    keys: ['彫刻の森', 'open-air museum'],
+    brief: 'Il primo museo all’aperto del Giappone: oltre cento sculture moderne tra prati e montagne, più un padiglione dedicato a Picasso.',
+    facts: [['Apertura', '1969'], ['Sculture all’aperto', 'circa 120'], ['Opere di Picasso', 'circa 300']],
+    know: [
+      'Ci sono opere di Henry Moore, Rodin, Miró e di molti artisti giapponesi.',
+      'La Torre «Symphonic Sculpture» è una torre di vetro colorato con una scala a chiocciola interna.',
+      'Dentro il museo c’è un pediluvio termale gratuito.'
+    ],
+    curiosity: 'Il padiglione Picasso contiene soprattutto ceramiche, meno note dei suoi quadri.',
+    tip: 'Compra il biglietto online: costa un po’ meno.'
+  },
+  {
+    id: 'ryokan', type: 'luogo', title: 'Ryokan e onsen: come si vive', ja: '旅館・温泉',
+    keys: ['山田家', '旅館', '温泉', '朝風呂', 'ryokan', 'onsen'],
+    brief: 'Il ryokan è la locanda tradizionale giapponese: tatami, yukata, bagni termali e cena di molte portate. Hakone è una delle zone termali più famose vicino a Tokyo.',
+    facts: [['Onsen in Giappone', 'oltre 3.000 località'], ['Hakone', 'acque termali note dal 700']],
+    know: [
+      'Togli le scarpe all’ingresso; sul tatami si cammina solo con calze o a piedi nudi.',
+      'Lo yukata si chiude con il lato sinistro sopra il destro (il contrario si usa per i defunti).',
+      'Al bagno: ci si lava seduti prima di entrare, si entra nudi, l’asciugamano non va nell’acqua.'
+    ],
+    curiosity: 'Mentre sei a cena il personale prepara i futon nella stanza.',
+    tip: 'Fai un bagno la sera e uno al mattino presto: sono i momenti più belli.'
+  },
+  {
+    id: 'kaiseki', type: 'cibo', title: 'Cena kaiseki', ja: '会席料理',
+    keys: ['会席', '懐石', 'kaiseki'],
+    brief: 'L’alta cucina giapponese in tante piccole portate che seguono la stagione: ogni piatto è pensato anche per la vista.',
+    facts: [['Portate', 'di solito 8–12'], ['Origine', 'pasti della cerimonia del tè']],
+    know: [
+      'Ordine tipico: antipasto, zuppa, sashimi, piatto cotto al vapore, grigliato, piatto caldo, riso e sottaceti, dolce.',
+      'I piatti di ceramica sono scelti in base alla stagione.',
+      'In maggio compaiono germogli, pesci di fiume e foglie fresche come decorazione.'
+    ],
+    curiosity: '懐石 (con «pietra calda») indicava una pietra tenuta in grembo dai monaci per scaldarsi lo stomaco durante il digiuno.',
+    tip: 'Comunica allergie o intolleranze al check-in, non a tavola.'
+  },
+  {
+    id: 'owakudani', type: 'luogo', title: 'Owakudani', ja: '大涌谷',
+    keys: ['大涌谷', 'owakudani', '箱根ロープウェイ'],
+    brief: 'Valle vulcanica nata da un’eruzione circa 3.000 anni fa: dal terreno escono vapori sulfurei. La si sorvola in funivia.',
+    facts: [['Origine', 'eruzione di circa 3.000 anni fa'], ['Quota', 'circa 1.000 m']],
+    know: [
+      'Il nome significa «grande valle che ribolle»; prima si chiamava «valle dell’inferno».',
+      'La funivia può chiudere quando i gas aumentano o c’è molto vento.',
+      'Nelle giornate limpide il Monte Fuji appare proprio dietro la valle.'
+    ],
+    curiosity: 'Le uova nere (kuro-tamago) si anneriscono per il ferro e lo zolfo dell’acqua: si dice che ognuna allunghi la vita di 7 anni.',
+    tip: 'Se soffri l’odore di zolfo resta poco in cima e prosegui per il lago.'
+  },
+  {
+    id: 'ashi', type: 'luogo', title: 'Lago Ashi e Santuario di Hakone', ja: '芦ノ湖・箱根神社',
+    keys: ['箱根神社', '平和の鳥居', '海賊船', 'lake ashi', 'hakone shrine'],
+    brief: 'Lago nel cratere di un antico vulcano, attraversato da battelli a forma di galeone. Sulla riva il torii rosso del Santuario di Hakone esce dall’acqua.',
+    facts: [['Origine', 'circa 3.000 anni fa'], ['Santuario', 'fondato nel 757'], ['Torii nel lago', '«della Pace», 1952']],
+    know: [
+      'Il santuario è circondato da cedri centenari ed era venerato dai samurai.',
+      'Lungo la riva passava l’antica strada Tokaido tra Edo e Kyoto, con un posto di blocco a Hakone.',
+      'Il viale di cedri (sugi-namiki) ha alberi di quasi 400 anni.'
+    ],
+    curiosity: 'Le navi pirata sono ispirate a galeoni europei del Settecento.',
+    tip: 'La foto al torii ha spesso la fila: la vista più bella è dal battello mentre arrivi.'
+  },
+  {
+    id: 'teaceremony', type: 'luogo', title: 'Cerimonia del tè', ja: '茶道',
+    keys: ['茶道', 'tea ceremony', 'cerimonia del tè'],
+    brief: 'Rituale in cui si prepara e si offre il matcha con gesti precisi. È un modo di vivere un momento con calma e attenzione.',
+    facts: [['Codificata da', 'Sen no Rikyu, 1500'], ['Tè', 'matcha, polvere di tè verde']],
+    know: [
+      'Prima si mangia il dolcetto (wagashi), poi si beve il tè, per bilanciarne l’amaro.',
+      'Si ruota la tazza prima di bere, per non bere dalla parte «bella» che guarda l’ospite.',
+      'Lo scopo è condividere un momento unico: «ichi-go ichi-e», un incontro, una volta.'
+    ],
+    curiosity: 'Le porte delle case da tè antiche erano bassissime: anche i samurai dovevano inchinarsi e lasciare la spada fuori.',
+    tip: 'Indossa calze pulite: ci si siede sul tatami.'
+  },
+  {
+    id: 'yuka', type: 'cibo', title: 'Cenare sul fiume (yuka)', ja: '納涼床',
+    keys: ['納涼床', '川床', 'yuka'],
+    brief: 'Da maggio a settembre i ristoranti di Pontocho costruiscono terrazze di legno sopra il fiume Kamo: si cena all’aperto con la brezza della sera.',
+    facts: [['Stagione', '1 maggio – 30 settembre'], ['Tradizione', 'dal periodo Edo']],
+    know: [
+      'Pontocho è un vicolo stretto di case da tè e ristoranti tra il fiume e Kiyamachi.',
+      'A maggio il «yuka» è spesso aperto anche a pranzo, d’estate solo la sera.',
+      'Le terrazze sono basse e guardano verso le colline di Higashiyama.'
+    ],
+    curiosity: 'Fuori Kyoto, a Kibune, le terrazze sono costruite direttamente sopra un torrente: si chiamano «kawadoko».',
+    tip: 'Prenota specificando «yuka seat».'
+  },
+  {
+    id: 'kasuga', type: 'luogo', title: 'Kasuga Taisha', ja: '春日大社',
+    keys: ['春日大社', 'kasuga'],
+    brief: 'Santuario shintoista di Nara fondato nel 768, famoso per le migliaia di lanterne di pietra e di bronzo donate nei secoli.',
+    facts: [['Fondazione', '768'], ['Lanterne', 'circa 3.000'], ['UNESCO', '1998']],
+    know: [
+      'Le lanterne vengono accese tutte insieme solo due volte l’anno, a febbraio e ad agosto.',
+      'Il santuario è legato ai cervi di Nara: si dice che il suo dio sia arrivato su un cervo bianco.',
+      'Gli edifici vengono ricostruiti uguali periodicamente, seguendo la tradizione shinto.'
+    ],
+    curiosity: 'Molte lanterne hanno inciso il nome di chi le ha donate, anche di secoli fa.',
+    tip: 'Il viale con le lanterne coperte di muschio è gratuito; l’area interna è a pagamento.'
+  },
+  {
+    id: 'himeji', type: 'luogo', title: 'Castello di Himeji', ja: '姫路城',
+    keys: ['姫路城', 'himeji'],
+    brief: 'Il più bello dei castelli giapponesi rimasti originali: detto «Airone Bianco» per l’intonaco candido. Non è mai stato distrutto da guerre o incendi.',
+    facts: [['Mastio attuale', '1609'], ['UNESCO', '1993, primo in Giappone'], ['Restauro', '2009–2015'], ['Biglietto', '≈ ¥2.500 per i non residenti']],
+    know: [
+      'È sopravvissuto ai bombardamenti del 1945: una bomba incendiaria cadde sul tetto ma non esplose.',
+      'Il percorso è un labirinto pensato per confondere gli assalitori.',
+      'Dentro il mastio ci sono sei piani di legno con scale ripidissime.'
+    ],
+    curiosity: 'In un pozzo del castello, secondo la leggenda, di notte si sente lo spirito di Okiku contare i piatti.',
+    tip: 'Arriva all’apertura e indossa scarpe facili da togliere.'
+  },
+  {
+    id: 'kobe', type: 'cibo', title: 'Manzo di Kobe', ja: '神戸牛',
+    keys: ['神戸牛', 'kobe beef', 'manzo di kobe'],
+    brief: 'Il marchio di manzo più famoso al mondo: solo bovini Tajima nati e allevati nella prefettura di Hyogo, con regole severissime di qualità.',
+    facts: [['Razza', 'Tajima (Kuroge Wagyu)'], ['Marezzatura minima', 'BMS 6 su 12'], ['Certificato', 'dal 1983']],
+    know: [
+      'Ogni pezzo ha un numero che permette di risalire all’animale.',
+      'I ristoranti autorizzati espongono una statua di bronzo a forma di toro e un certificato.',
+      'Molto del «Kobe» venduto all’estero è in realtà un altro wagyu.'
+    ],
+    curiosity: 'Il nome nacque perché i marinai stranieri a fine Ottocento assaggiarono questo manzo nel porto di Kobe.',
+    tip: 'A pranzo i set costano molto meno. Cottura consigliata: media-al sangue.'
+  },
+  {
+    id: 'umedasky', type: 'luogo', title: 'Umeda Sky Building', ja: '梅田スカイビル',
+    keys: ['梅田スカイ', 'umeda sky'],
+    brief: 'Due torri unite in cima da un anello: il «giardino sospeso» all’aperto a 173 metri offre Osaka a 360 gradi.',
+    facts: [['Apertura', '1993'], ['Altezza', '173 m'], ['Progetto', 'Hiroshi Hara']],
+    know: [
+      'La parte superiore fu costruita a terra e sollevata intera fino alla cima.',
+      'Le scale mobili nel vuoto tra le due torri sono già un’esperienza.',
+      'Al piano terra c’è una via che ricostruisce un quartiere degli anni ’20.'
+    ],
+    curiosity: 'Il Times lo ha inserito tra i 20 edifici più belli del mondo.',
+    tip: 'Sali 20 minuti prima del tramonto e resta finché si accendono le luci.'
+  },
+  {
+    id: 'kani', type: 'cibo', title: 'Granchio giapponese', ja: 'かに',
+    keys: ['かに道楽', 'かに', 'kani', 'granchio'],
+    brief: 'Il granchio (kani) è un piatto di festa in Giappone. Kani Doraku a Dotonbori, con il grande granchio meccanico sull’insegna, ne è il simbolo a Osaka.',
+    facts: [['Kani Doraku', 'dal 1962'], ['Specie', 'zuwai-gani, taraba-gani']],
+    know: [
+      'Si mangia in tanti modi: crudo, alla griglia, in shabu-shabu, in tempura.',
+      'Per pulirlo ci sono forbicine e bastoncini speciali.',
+      'Il periodo migliore è l’inverno, ma si trova tutto l’anno.'
+    ],
+    curiosity: 'Il granchio dell’insegna muove zampe e occhi: è uno dei simboli di Dotonbori.',
+    tip: 'Mangiare granchio rende silenziosi: un detto giapponese dice che a tavola nessuno parla.'
   }
 ];
 
-/* Cerca la scheda per una tappa. Per i ristoranti si preferiscono le schede "cibo",
-   per le altre tappe quelle "luogo"; tra le parole chiave vince quella che compare prima. */
+/* Cerca la scheda per una tappa: conta prima il nome (giapponese, poi italiano);
+   per i ristoranti si preferiscono le schede "cibo" e, se il nome non basta,
+   si guarda anche il testo "Focus cibo". Tra le parole chiave vince la prima che compare. */
 export function findGuide(stop) {
-  const order = stop.cat === 'food' ? ['cibo', 'luogo'] : ['luogo', 'cibo'];
-  for (const type of order) {
-    for (const raw of [stop.nameJa, stop.name, stop.food]) {
-      const text = String(raw || '').toLowerCase();
-      if (!text) continue;
+  const food = stop.cat === 'food';
+  const order = food ? ['cibo', 'luogo'] : ['luogo', 'cibo'];
+  const scan = (raw, types) => {
+    const text = String(raw || '').toLowerCase();
+    if (!text) return null;
+    for (const type of types) {
       let best = null, bestPos = Infinity;
       for (const g of GUIDE) {
         if (g.type !== type) continue;
@@ -474,6 +751,7 @@ export function findGuide(stop) {
       }
       if (best) return best;
     }
-  }
-  return null;
+    return null;
+  };
+  return scan(stop.nameJa, order) || scan(stop.name, order) || (food ? scan(stop.food, ['cibo']) : null);
 }

@@ -1,5 +1,6 @@
-import { SEED, TRIP_START, TRIP_END } from './data.js';
+import { SEED, TRIP_START, TRIP_END, PLAN_VERSION } from './data.js';
 import { findGuide } from './guide.js';
+import { openPitch } from './pitch.js';
 
 /* =========================================================
    STORE — tutto in localStorage
@@ -87,6 +88,32 @@ const CATS = {
   move: { label: 'Spostamento', ja: '移動', icon: '🚇' }
 };
 
+const SLOTS = {
+  mattina: { label: 'Mattina', ja: '朝', icon: '☀︎' },
+  pomeriggio: { label: 'Pomeriggio', ja: '昼', icon: '◐' },
+  sera: { label: 'Sera', ja: '夜', icon: '☾' }
+};
+const SLOT_ORDER = ['mattina', 'pomeriggio', 'sera'];
+const slotOf = (s) => (SLOTS[s.slot] ? s.slot : guessSlot(s.time));
+function guessSlot(t) {
+  if (!t) return 'mattina';
+  const h = +t.slice(0, 2);
+  return h < 12 ? 'mattina' : h < 17 ? 'pomeriggio' : 'sera';
+}
+/* "≈ ¥6.000–12.000" → 9000 · "Gratis" → 0 · testo senza numeri → null */
+function parseYen(str) {
+  const t = String(str || '').toLowerCase();
+  if (!t.trim()) return null;
+  if (/gratis|free|incluso/.test(t) && !/\d/.test(t)) return 0;
+  const nums = (t.match(/\d[\d.,]*/g) || []).map((x) => +x.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')).filter((x) => x >= 50);
+  if (!nums.length) return /gratis|incluso/.test(t) ? 0 : null;
+  return nums.length > 1 ? Math.round((nums[0] + nums[1]) / 2) : nums[0];
+}
+const fmtYen = (n) => '¥' + Math.round(n).toLocaleString('it-IT');
+function dayCost(day) {
+  return day.stops.reduce((a, s) => a + (Number.isFinite(+s.costYen) && s.costYen !== null && s.costYen !== '' ? +s.costYen : 0), 0);
+}
+
 let toastT;
 function toast(msg) {
   const t = $('#toast');
@@ -99,7 +126,8 @@ function toast(msg) {
 function mapsUrl(o, modeOverride) {
   const mode = modeOverride || o.mode || state.settings.travelMode || 'walking';
   let dest = '';
-  if (hasCoords(o)) dest = `${(+o.lat).toFixed(6)},${(+o.lng).toFixed(6)}`;
+  if (o.mapsSearch) dest = o.mapsSearch;
+  else if (hasCoords(o)) dest = `${(+o.lat).toFixed(6)},${(+o.lng).toFixed(6)}`;
   else dest = o.addressJa || o.address || o.nameJa || o.name || '';
   if (!dest) return '';
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=${mode}`;
@@ -112,7 +140,7 @@ let current = (() => {
   const today = iso(new Date());
   if (state.days[today]) return today;
   if (ui.day && state.days[ui.day]) return ui.day;
-  return state.days['2027-05-10'] ? '2027-05-10' : allDates()[0];
+  return allDates()[0];
 })();
 const curDay = () => state.days[current];
 
@@ -131,6 +159,8 @@ function setDay(k) {
 function renderAll() {
   renderDays();
   renderHeader();
+  renderPlanBanner();
+  renderDayInfo();
   renderStops();
   renderHotelTonight();
   renderMap();
@@ -159,6 +189,33 @@ function renderHeader() {
   $('#dayProgress').innerHTML = st.length ? `<b>${done}</b>/${st.length}` : '';
 }
 
+function renderDayInfo() {
+  const d = curDay();
+  const box = $('#dayInfo');
+  const cost = dayCost(d);
+  const sights = d.stops.filter((s) => s.cat !== 'move');
+  const must = sights.filter((s) => s.priority !== 'opt').length;
+  const opt = sights.length - must;
+  const parts = [];
+  if (d.area) parts.push(`<span class="di-area">📍 ${esc(d.area)}</span>`);
+  if (sights.length) parts.push(`<span>★ ${must} imperdibili${opt ? ` · ${opt} opzionali` : ''}</span>`);
+  if (cost) parts.push(`<span>≈ ${fmtYen(cost)} a persona</span>`);
+  const luggage = /valigi|zainetto|bagagl/i.test(d.note || '');
+  box.innerHTML = (parts.length ? `<div class="di-row">${parts.join('')}</div>` : '') +
+    (d.note ? `<div class="di-note ${luggage ? 'bag' : ''}">${luggage ? '🧳 ' : 'ℹ︎ '}${esc(d.note)}</div>` : '');
+}
+
+function renderPlanBanner() {
+  const box = $('#planBanner');
+  const show = state.planVersion !== PLAN_VERSION && ui.planDismissed !== PLAN_VERSION;
+  box.innerHTML = show ? `<div class="plan-banner">
+      <div><b>Nuovo programma 9–22 maggio</b><br><span>Tokyo · Hakone in ryokan · Kyoto e Nara · Osaka, Himeji e Kobe. Con fasce orarie, costi e valigie.</span></div>
+      <div class="pb-actions"><button class="btn primary" data-plan="load">Carica programma</button>
+      <button class="btn ghost" data-plan="later">Non ora</button></div>
+      <p class="small muted">Le tappe attuali vengono sostituite; prima ne salvo una copia di sicurezza sul telefono.</p>
+    </div>` : '';
+}
+
 function renderStops() {
   const st = curDay().stops;
   const list = $('#stops');
@@ -167,7 +224,17 @@ function renderStops() {
     list.innerHTML = `<li class="empty-day"><span class="big">空</span>Nessuna tappa per questa giornata.<br>Tocca <b>＋ Tappa</b> in basso per aggiungerne una.</li>`;
     return;
   }
-  list.innerHTML = st.map((s, i) => stopCard(s, i, st.length)).join('');
+  let lastSlot = null;
+  list.innerHTML = st.map((s, i) => {
+    const sl = slotOf(s);
+    let head = '';
+    if (sl !== lastSlot) {
+      const S = SLOTS[sl];
+      head = `<li class="slot-head"><span class="sh-ico">${S.icon}</span>${S.label}<span class="sh-ja">${S.ja}</span></li>`;
+      lastSlot = sl;
+    }
+    return head + stopCard(s, i, st.length);
+  }).join('');
 }
 
 function stopCard(s, i, n) {
@@ -175,12 +242,13 @@ function stopCard(s, i, n) {
   const url = mapsUrl(s);
   const hasJa = s.nameJa || s.addressJa;
   const longRoute = (s.route || '').length > 160;
-  return `<li class="stop ${s.done ? 'done' : ''}" data-id="${esc(s.id)}">
+  return `<li class="stop ${s.done ? 'done' : ''} ${s.priority === 'opt' ? 'optional' : ''}" data-id="${esc(s.id)}">
     <div class="stop-top">
       <div class="stop-meta">
         <div class="row-badges">
           <span class="time ${s.time ? '' : 'empty'}">${esc(s.time || '--:--')}</span>
           <span class="badge cat-${esc(s.cat)}">${c.icon} ${c.label}</span>
+          ${s.cat === 'move' ? '' : s.priority === 'opt' ? '<span class="prio opt">Opzionale</span>' : s.priority === 'must' ? '<span class="prio must">★ Imperdibile</span>' : ''}
         </div>
         <h3 class="stop-name">${esc(s.name || 'Senza nome')}</h3>
         ${s.nameJa ? `<div class="stop-ja" lang="ja">${esc(s.nameJa)}</div>` : ''}
@@ -188,6 +256,10 @@ function stopCard(s, i, n) {
       <button class="check" data-act="done" aria-label="Segna come fatto" aria-pressed="${!!s.done}"><i>✓</i></button>
     </div>
     ${s.exit ? `<div class="exit">${esc(s.exit)}</div>` : ''}
+    ${s.how || s.cost ? `<div class="meta-row">
+      ${s.how ? `<div class="how"><span>🚆</span><p>${esc(s.how)}</p></div>` : ''}
+      ${s.cost ? `<div class="cost ${+s.costYen === 0 ? 'free' : ''}">${esc(s.cost)}<small>a persona</small></div>` : ''}
+    </div>` : ''}
     ${s.route ? `<div class="detail collapsible ${longRoute ? '' : 'open'}"><h4>Percorso</h4><p>${esc(s.route)}</p>
       ${longRoute ? `<button class="more-btn" data-act="expand">Mostra tutto ▾</button>` : ''}</div>` : ''}
     ${s.food ? `<div class="detail food"><h4>Focus cibo · 肉・魚</h4><p>${esc(s.food)}</p></div>` : ''}
@@ -398,13 +470,21 @@ function mountCoordTools(root) {
    ========================================================= */
 function stopForm(stop) {
   const isNew = !stop;
-  const s = stop || { id: uid(), time: '', cat: 'visit', name: '', nameJa: '', addressJa: '', exit: '', lat: null, lng: null, mode: '', route: '', food: '', notes: '', done: false };
+  const s = stop || { id: uid(), slot: '', time: '', cat: 'visit', priority: 'must', name: '', nameJa: '', addressJa: '', exit: '', lat: null, lng: null, mode: '', how: '', cost: '', costYen: null, mapsSearch: '', route: '', food: '', notes: '', done: false };
+  const curSlot = s.slot || '';
   const catRadios = Object.entries(CATS).map(([k, c]) =>
     `<label class="cat-${k}"><input type="radio" name="cat" value="${k}" ${s.cat === k ? 'checked' : ''}><span><b>${c.icon} ${c.label}</b></span></label>`).join('');
   openSheet(`
     <h2>${isNew ? 'Nuova tappa' : 'Modifica tappa'} <span class="muted small">· ${esc(fmtDate(current))}</span></h2>
     <form class="form-grid" autocomplete="off">
       <div class="field"><label>Categoria</label><div class="cats">${catRadios}</div></div>
+      <div class="field"><label>Quando</label><div class="seg seg3" id="slotSeg">
+        ${SLOT_ORDER.map((k) => `<label><input type="radio" name="slot" value="${k}" ${curSlot === k ? 'checked' : ''}><span>${SLOTS[k].icon} ${SLOTS[k].label}</span></label>`).join('')}
+      </div><div class="hint">Se lasci vuoto lo deduco dall'orario.</div></div>
+      <div class="field"><label>Importanza</label><div class="seg seg2">
+        <label><input type="radio" name="priority" value="must" ${s.priority !== 'opt' ? 'checked' : ''}><span>★ Imperdibile</span></label>
+        <label><input type="radio" name="priority" value="opt" ${s.priority === 'opt' ? 'checked' : ''}><span>Opzionale</span></label>
+      </div></div>
       <div class="two">
         ${field('time', 'Orario', s.time, { type: 'time' })}
         <div class="field"><label for="f-mode">Google Maps</label>
@@ -418,7 +498,10 @@ function stopForm(stop) {
       ${field('nameJa', 'Nome giapponese', s.nameJa, { ph: 'es. 浅草寺', cls: 'ja-in', extra: 'lang="ja"' })}
       ${field('addressJa', 'Indirizzo giapponese', s.addressJa, { ph: '東京都台東区浅草2-3-1', cls: 'ja-in', extra: 'lang="ja"' })}
       ${field('exit', 'Uscita stazione', s.exit, { ph: 'es. Asakusa Station – Exit 1' })}
+      ${field('how', 'Come ci si arriva', s.how, { ph: 'es. Ginza Line da Tawaramachi, 10 min' })}
+      ${field('cost', 'Costo a persona (stima)', s.cost, { ph: 'es. Gratis · ≈ ¥500 · ≈ ¥8.000–12.000' })}
       ${coordField(s)}
+      ${field('mapsSearch', 'Nome da cercare su Google Maps (facoltativo)', s.mapsSearch, { ph: 'es. Ginza Kyubey Honten — utile per i ristoranti' })}
       ${field('route', 'Strada da percorrere', s.route, { area: true, ph: 'Vie, svolte, punti di riferimento…' })}
       ${field('food', 'Focus cibo (proteine nobili)', s.food, { area: true, ph: 'es. Wagyu A5 Misuji, Otoro, Teppanyaki…' })}
       ${field('notes', 'Note', s.notes, { area: true, ph: 'Prenotazioni, orari, prezzi…' })}
@@ -433,16 +516,21 @@ function stopForm(stop) {
       const f = formData(root);
       const c = parseCoords(f.coords);
       if (c === null) { toast('Coordinate non valide'); $('#f-coords', root).focus(); return; }
+      const cost = (f.cost || '').trim();
       const upd = {
         ...s, cat: f.cat || 'visit', time: f.time || '', mode: f.mode || '',
+        slot: f.slot || guessSlot(f.time), priority: f.priority === 'opt' ? 'opt' : 'must',
         name: f.name.trim(), nameJa: f.nameJa.trim(), addressJa: f.addressJa.trim(), exit: f.exit.trim(),
+        how: (f.how || '').trim(), cost, costYen: cost === (s.cost || '') && s.costYen !== undefined ? s.costYen : parseYen(cost),
+        mapsSearch: (f.mapsSearch || '').trim(),
         lat: c.lat, lng: c.lng, route: f.route.trim(), food: f.food.trim(), notes: f.notes.trim()
       };
       const list = curDay().stops;
       if (isNew) {
-        // inserisce in ordine di orario, altrimenti in coda
-        let at = list.length;
-        if (upd.time) { const j = list.findIndex((x) => x.time && x.time > upd.time); if (j >= 0) at = j; }
+        // inserisce nella sua fascia, in ordine di orario
+        const key = (x) => SLOT_ORDER.indexOf(slotOf(x)) * 10000 + (x.time ? +x.time.replace(':', '') : 9999);
+        let at = list.findIndex((x) => key(x) > key(upd));
+        if (at < 0) at = list.length;
         list.splice(at, 0, upd);
       } else {
         const j = list.findIndex((x) => x.id === s.id);
@@ -457,13 +545,18 @@ function stopForm(stop) {
 }
 
 function dayTitleForm() {
-  openSheet(`<h2>Titolo giornata · ${esc(fmtDate(current))}</h2>
+  openSheet(`<h2>Giornata · ${esc(fmtDate(current))}</h2>
     <form class="form-grid">${field('title', 'Titolo', curDay().title, { ph: 'es. Asakusa & Ueno' })}
+      ${field('area', 'Zona', curDay().area, { ph: 'es. Tokyo · Asakusa' })}
+      ${field('note', 'Nota del giorno (valigie, prenotazioni…)', curDay().note, { area: true })}
       <div class="sheet-actions"><button type="button" class="btn ghost" data-close>Annulla</button>
       <button class="btn primary">Salva</button></div></form>`, (root) => {
     $('form', root).addEventListener('submit', (e) => {
       e.preventDefault();
-      curDay().title = formData(root).title.trim();
+      const f = formData(root);
+      curDay().title = f.title.trim();
+      curDay().area = (f.area || '').trim();
+      curDay().note = (f.note || '').trim();
       save('Titolo salvato'); closeSheet(); renderAll();
     });
   });
@@ -830,8 +923,9 @@ function bind() {
   });
   $('#sortByTime').addEventListener('click', () => {
     const list = curDay().stops;
-    list.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
-    save('Ordinate per orario'); renderAll();
+    const key = (x) => SLOT_ORDER.indexOf(slotOf(x)) * 10000 + (x.time ? +x.time.replace(':', '') : 9999);
+    list.sort((a, b) => key(a) - key(b));
+    save('Ordinate per fascia e orario'); renderAll();
   });
 
   $('#stops').addEventListener('click', (e) => {
@@ -893,7 +987,81 @@ function bind() {
   $('#resetBtn').addEventListener('click', () => {
     if (!confirm('Sostituire TUTTI i dati con quelli di esempio? Esporta prima un backup se ti servono.')) return;
     state = normalize(clone(SEED));
-    save('Dati di esempio ripristinati'); current = '2027-05-10'; renderAll();
+    save('Dati di esempio ripristinati'); current = allDates()[0]; renderAll();
+  });
+  $('#planBtn').addEventListener('click', () => {
+    if (!confirm('Caricare il programma 9–22 maggio? Le tappe e gli alloggi attuali vengono sostituiti (prima salvo una copia di sicurezza sul telefono).')) return;
+    loadPlan();
+  });
+  $('#undoPlanBtn').addEventListener('click', restoreBeforePlan);
+  $('#planBanner').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-plan]');
+    if (!b) return;
+    if (b.dataset.plan === 'load') loadPlan();
+    else { ui.planDismissed = PLAN_VERSION; saveUi(); renderPlanBanner(); toast('Puoi caricarlo quando vuoi dalla scheda Dati'); }
+  });
+  $('#pitchTab').addEventListener('click', startPitch);
+}
+
+/* =========================================================
+   PROGRAMMA DI VIAGGIO (versione inclusa nell'app)
+   ========================================================= */
+const BACKUP_KEY = 'jt.state.before-plan';
+function loadPlan() {
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify(state)); } catch {}
+  const plan = clone(SEED);
+  const fresh = normalize(plan);
+  fresh.settings = { ...fresh.settings, ...(state.settings || {}) };
+  // voli già compilati dall'utente: si tengono
+  for (const k of ['outbound', 'inbound']) {
+    const old = state.flights && state.flights[k];
+    if (old && (old.airline || old.number)) fresh.flights[k] = { ...fresh.flights[k], ...old };
+  }
+  // dati Wikipedia già scaricati per tappe con lo stesso nome
+  const wiki = {};
+  for (const d of Object.values(state.days || {})) for (const st of d.stops || []) if (st.wiki) wiki[st.name] = st.wiki;
+  for (const d of Object.values(fresh.days)) for (const st of d.stops) if (wiki[st.name]) st.wiki = wiki[st.name];
+  state = fresh;
+  state.planVersion = PLAN_VERSION;
+  current = allDates()[0];
+  ui.day = current; saveUi();
+  save('Programma 9–22 maggio caricato ✓');
+  renderAll(); renderModeSeg();
+  showView('day');
+}
+function restoreBeforePlan() {
+  let raw = null;
+  try { raw = localStorage.getItem(BACKUP_KEY); } catch {}
+  if (!raw) { toast('Nessuna copia precedente salvata'); return; }
+  if (!confirm('Tornare ai dati che avevi prima di caricare il programma?')) return;
+  state = normalize(JSON.parse(raw));
+  state.planVersion = PLAN_VERSION; // non riproporre il banner
+  current = allDates()[0];
+  save('Dati precedenti ripristinati'); renderAll();
+}
+
+/* =========================================================
+   PITCH DEL VIAGGIO
+   ========================================================= */
+function startPitch(opts = {}) {
+  stopSpeak();
+  openPitch({
+    state, hotels: state.hotels, cats: CATS, dayCost, fmtYen,
+    speak: (t) => {
+      if (window.AndroidBridge && window.AndroidBridge.speak) { window.AndroidBridge.speak(t); return; }
+      if (!('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = 'it-IT';
+      const v = speechSynthesis.getVoices().find((x) => /^it[-_]/i.test(x.lang));
+      if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    },
+    stopSpeak: () => {
+      if (window.AndroidBridge && window.AndroidBridge.stopSpeak) window.AndroidBridge.stopSpeak();
+      else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    },
+    onOpenPlan: () => { setDay(allDates()[0]); showView('day'); },
+    ...opts
   });
 }
 
@@ -904,6 +1072,10 @@ bind();
 initMap();
 renderAll();
 showView('day');
+{
+  const q = new URLSearchParams(location.search).get('pitch');
+  if (q) startPitch({ record: q === 'record' });
+}
 requestAnimationFrame(() => {
   const el = $(`.day[data-day="${current}"]`);
   el && el.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -915,6 +1087,7 @@ if (!localStorage.getItem(KEY)) save();
 window.__back = () => {
   if (!$('#jaView').hidden) { hideJa(); return true; }
   if (!$('#storyView').hidden) { hideStory(); return true; }
+  if (document.querySelector('.pitch')) { document.querySelector('.pitch [data-pitch="close"]').click(); return true; }
   if (!$('#sheet').hidden) { closeSheet(); return true; }
   if (activeView !== 'day') { showView('day'); return true; }
   return false;

@@ -32,14 +32,16 @@
     <main id="main">
       <!-- VISTA GIORNO -->
       <section id="view-day" class="view active">
+        <div id="planBanner"></div>
         <div class="map-wrap" id="mapWrap">
           <div id="map" class="map" role="img" aria-label="Mappa tappe del giorno"></div>
           <button class="map-toggle" id="mapToggle" aria-label="Espandi mappa">⤢</button>
         </div>
         <div id="hotelTonight"></div>
+        <div id="dayInfo"></div>
         <ol class="stops" id="stops"></ol>
         <div class="day-tools">
-          <button class="btn ghost" id="sortByTime">↕︎ Ordina per orario</button>
+          <button class="btn ghost" id="sortByTime">↕︎ Ordina per fascia e orario</button>
         </div>
       </section>
 
@@ -72,6 +74,12 @@
           <h3>Mappe offline</h3>
           <p class="muted">Le tessere della mappa vengono salvate mentre navighi. Apri ogni giornata con il Wi-Fi dell'hotel per averle offline.</p>
         </div>
+        <div class="panel">
+          <h3>Programma di viaggio</h3>
+          <p class="muted">Programma 9–22 maggio incluso nell'app: Tokyo, Hakone, Kyoto, Nara, Osaka, Himeji e Kobe. Caricarlo sostituisce tappe e alloggi (i voli compilati restano).</p>
+          <button class="btn primary block" id="planBtn">Carica programma 9–22 maggio</button>
+          <button class="btn block" id="undoPlanBtn">↶ Torna ai dati di prima</button>
+        </div>
         <div class="panel danger">
           <h3>Reset</h3>
           <button class="btn block" id="resetBtn">Ripristina dati di esempio</button>
@@ -87,6 +95,7 @@
         <button class="tab active" data-view="day"><span class="ico">日</span><span>Giorno</span></button>
         <button class="tab" data-view="logistics"><span class="ico">✈︎</span><span>Logistica</span></button>
         <button class="tab add" id="addStop" aria-label="Aggiungi tappa"><span class="plus">＋</span><span>Tappa</span></button>
+        <button class="tab" id="pitchTab" aria-label="Pitch del viaggio"><span class="ico">▶</span><span>Pitch</span></button>
         <button class="tab" data-view="more"><span class="ico">⚙︎</span><span>Dati</span></button>
       </div>
     </nav>

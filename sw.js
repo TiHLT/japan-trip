@@ -1,12 +1,12 @@
 /* Service worker: app shell in cache (offline-first) + tessere mappa salvate durante l'uso. */
-const VERSION = 'jt-v5';
+const VERSION = 'jt-v6';
 const SHELL = `${VERSION}-shell`;
 const TILES = 'jt-tiles-osm'; // nuovo nome: elimina le vecchie tessere CARTO
 const MAX_TILES = 1500;
 
 const ASSETS = [
   './', './index.html', './manifest.json',
-  './css/style.css', './js/app.js', './js/data.js', './js/guide.js',
+  './css/style.css', './js/app.js', './js/data.js', './js/guide.js', './js/pitch.js',
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css',
   './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png',
   './vendor/leaflet/images/marker-shadow.png', './vendor/leaflet/images/layers.png', './vendor/leaflet/images/layers-2x.png',
