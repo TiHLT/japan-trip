@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icona piccola delle notifiche: torii, solo forma (Android la colora da sé) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M2,4.2 Q12,2.6 22,4.2 L21.6,6.4 Q12,5 2.4,6.4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4,8.6 L20,8.6 L20,10.4 L4,10.4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11.1,6 L12.9,6 L12.9,8.6 L11.1,8.6 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5.6,6 L7.6,6 L8.2,21.5 L6,21.5 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M16.4,6 L18.4,6 L18,21.5 L15.8,21.5 Z" />
+</vector>

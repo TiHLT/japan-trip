@@ -20,6 +20,11 @@ Il programma completo 9–22 maggio (Tokyo 5 notti · Hakone in ryokan · Kyoto 
 Ogni tappa ha fascia (mattina/pomeriggio/sera), orario, priorità (imperdibile/opzionale), costo stimato a persona,
 come arrivarci, uscita della stazione, percorso a piedi, focus cibo e note. Il programma si genera da `js/data.js`.
 
+## Novità v3
+- **Home pulita** con conto alla rovescia e menu **≡** in alto a destra; **▶ Inizia viaggio** apre la modalità viaggio (programma giorno per giorno, barra in basso).
+- **Spese condivise** (stile Settle Up) per due persone: chi paga, a metà / solo per uno / su misura, ¥ ed €, saldo e «Salda il debito», statistiche e confronto con la stima del programma. **Dettatura a voce** («cena sushi 8400 yen pagato da me a metà»). I due telefoni si allineano mandandosi un codice (anche offline).
+- **Attività prenotate**: tutte le cose da prenotare in un'unica pagina, con stato, orario, codice e link. **Promemoria alle 7:00 ora del Giappone** il giorno dell'attività: notifica sull'app Android, eventi nel Calendario (.ics) su iPhone.
+
 ## Funzioni
 - **Itinerario giornaliero** 9–23 Maggio: barra dei giorni in basso, card per tappa con orario, categoria (Visita · Passeggiata · Ristorante · Spostamento), nome IT/EN + 日本語, uscita stazione, percorso a piedi, focus cibo (proteine nobili), checkbox "Fatto".
 - **Mappa** Leaflet + OpenStreetMap (resa scura) con i marker numerati del giorno e l'hotel della notte.
@@ -40,6 +45,8 @@ js/app.js           logica (store, render, form, mappa, backup)
 js/data.js          programma del viaggio 9–22 maggio
 js/guide.js         schede «Storia e curiosità»
 js/pitch.js         pitch animato del viaggio
+js/expenses.js      spese condivise e dettatura
+js/bookings.js      attività prenotate e promemoria
 itinerario/         programma in Markdown e JSON
 media/              video del pitch
 vendor/leaflet/     Leaflet 1.9.4 locale (funziona offline)

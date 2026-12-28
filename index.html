@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>旅 Japan Trip</title>
   <meta name="theme-color" content="#0e0e10">
-  <meta name="description" content="Itinerario personale Giappone, 9–23 Maggio. Offline-first.">
+  <meta name="description" content="Viaggio in Giappone, 9–22 maggio: programma, spese condivise, prenotazioni. Offline-first.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,17 +19,28 @@
 </head>
 <body>
   <div id="app">
-    <!-- HEADER (sola lettura: niente controlli critici in alto) -->
+    <!-- HEADER -->
     <header class="topbar">
-      <div class="brand"><span class="brand-ja">旅</span><span class="brand-txt">Giappone</span></div>
-      <div class="day-head">
+      <button class="brand" id="brandBtn" aria-label="Home"><span class="brand-ja">旅</span></button>
+      <div class="day-head" id="dayHead">
         <div class="day-date" id="dayDate"></div>
         <button class="day-title" id="dayTitle" aria-label="Rinomina giornata"></button>
       </div>
+      <div class="view-head" id="viewHead"></div>
       <div class="progress" id="dayProgress" aria-label="Avanzamento"></div>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button>
     </header>
 
     <main id="main">
+      <!-- HOME -->
+      <section id="view-home" class="view"><div id="home"></div></section>
+
+      <!-- SPESE CONDIVISE -->
+      <section id="view-expenses" class="view"><div id="expenses"></div></section>
+
+      <!-- ATTIVITÀ PRENOTATE -->
+      <section id="view-bookings" class="view"><div id="bookings"></div></section>
+
       <!-- VISTA GIORNO -->
       <section id="view-day" class="view active">
         <div id="planBanner"></div>
@@ -47,16 +58,14 @@
 
       <!-- VISTA LOGISTICA -->
       <section id="view-logistics" class="view">
-        <h2 class="view-title">Logistica &amp; Prenotazioni <span class="ja">手配</span></h2>
         <div id="logistics"></div>
       </section>
 
       <!-- VISTA ALTRO -->
       <section id="view-more" class="view">
-        <h2 class="view-title">Dati &amp; Impostazioni <span class="ja">設定</span></h2>
         <div class="panel">
           <h3>Backup</h3>
-          <p class="muted">Tutto è salvato solo su questo iPhone (localStorage). Esporta un backup prima del viaggio e dopo modifiche importanti.</p>
+          <p class="muted">Tutto è salvato solo su questo telefono. Esporta un backup prima del viaggio e dopo modifiche importanti.</p>
           <button class="btn primary block" id="exportBtn">⬇︎ Esporta Backup JSON</button>
           <label class="btn block" for="importFile">⬆︎ Importa Backup JSON</label>
           <input type="file" id="importFile" accept="application/json,.json" hidden>
@@ -93,13 +102,31 @@
       <div class="days" id="days" role="tablist" aria-label="Giorni"></div>
       <div class="tabs">
         <button class="tab active" data-view="day"><span class="ico">日</span><span>Giorno</span></button>
+        <button class="tab" data-view="expenses"><span class="ico">¥</span><span>Spese</span></button>
+        <button class="tab add" id="addStop" aria-label="Aggiungi"><span class="plus">＋</span><span>Aggiungi</span></button>
+        <button class="tab" data-view="bookings"><span class="ico">予</span><span>Prenotate</span></button>
         <button class="tab" data-view="logistics"><span class="ico">✈︎</span><span>Logistica</span></button>
-        <button class="tab add" id="addStop" aria-label="Aggiungi tappa"><span class="plus">＋</span><span>Tappa</span></button>
-        <button class="tab" id="pitchTab" aria-label="Pitch del viaggio"><span class="ico">▶</span><span>Pitch</span></button>
-        <button class="tab" data-view="more"><span class="ico">⚙︎</span><span>Dati</span></button>
       </div>
     </nav>
   </div>
+
+  <!-- MENU ≡ -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-label="Menu">
+    <div class="drawer-head"><span class="brand-ja">旅</span><div><b>Giappone 2027</b><small id="drawerSub">9 → 22 maggio</small></div>
+      <button class="drawer-close" data-nav="close" aria-label="Chiudi">✕</button></div>
+    <nav class="drawer-nav">
+      <button data-nav="home"><span>⌂</span>Home</button>
+      <button data-nav="trip" id="navTrip"><span>▶</span>Inizia viaggio</button>
+      <button data-nav="expenses"><span>¥</span>Spese condivise<em id="navExp"></em></button>
+      <button data-nav="bookings"><span>予</span>Attività prenotate<em id="navBk"></em></button>
+      <button data-nav="logistics"><span>✈︎</span>Voli e hotel</button>
+      <button data-nav="pitch"><span>◉</span>Pitch del viaggio</button>
+      <button data-nav="more"><span>⚙︎</span>Dati, backup e programma</button>
+      <button data-nav="exitTrip" id="navExitTrip" hidden><span>⏏</span>Esci dalla modalità viaggio</button>
+    </nav>
+    <p class="drawer-foot muted small" id="drawerFoot"></p>
+  </aside>
 
   <!-- BOTTOM SHEET (form tappa / hotel / volo) -->
   <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>

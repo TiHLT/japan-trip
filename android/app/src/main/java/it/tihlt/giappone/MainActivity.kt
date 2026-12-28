@@ -7,7 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
@@ -35,6 +37,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONObject
 
 /**
  * Contenitore Android della PWA: carica i file web inclusi nell'APK
@@ -78,6 +81,24 @@ class MainActivity : ComponentActivity() {
         fileCallback = null
     }
 
+    // Permesso notifiche (Android 13+), chiesto alla prima programmazione dei promemoria
+    private var askedNotif = false
+    private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) Toast.makeText(this, "Notifiche disattivate: attivale in Impostazioni → App → Giappone", Toast.LENGTH_LONG).show()
+    }
+    private fun ensureNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(this) && !askedNotif) {
+            askedNotif = true
+            askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Dettatura delle spese: usa il riconoscimento vocale di sistema (Google)
+    private val speech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val txt = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        js("window.__onSpeech && window.__onSpeech(${if (txt == null) "null" else JSONObject.quote(txt)})")
+    }
+
     private val askLocation = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { res ->
@@ -104,6 +125,7 @@ class MainActivity : ComponentActivity() {
         root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(root)
         cleanOldTiles()
+        Reminders.ensureChannel(this)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -287,6 +309,43 @@ class MainActivity : ComponentActivity() {
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
 
     inner class Bridge {
+        @JavascriptInterface
+        fun scheduleReminders(json: String) {
+            Reminders.save(this@MainActivity, json)
+            Reminders.scheduleAll(this@MainActivity)
+            if (json.length > 2) runOnUiThread { ensureNotifPermission() }
+        }
+
+        @JavascriptInterface
+        fun testReminder() {
+            runOnUiThread { ensureNotifPermission() }
+            Reminders.scheduleTest(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun listen() {
+            runOnUiThread {
+                val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "it-IT")
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Detta la spesa: cosa, quanto, chi ha pagato")
+                try {
+                    speech.launch(i)
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(this@MainActivity, "Riconoscimento vocale non disponibile: usa il microfono della tastiera", Toast.LENGTH_LONG).show()
+                    js("window.__onSpeech && window.__onSpeech(null)")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun shareText(title: String, text: String) {
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, title)
+                startActivity(Intent.createChooser(send, title))
+            }
+        }
+
         @JavascriptInterface
         fun speak(text: String) { runOnUiThread { this@MainActivity.speak(text) } }
 

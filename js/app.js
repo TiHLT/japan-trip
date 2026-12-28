@@ -1,6 +1,8 @@
 import { SEED, TRIP_START, TRIP_END, PLAN_VERSION } from './data.js';
 import { findGuide } from './guide.js';
 import { openPitch } from './pitch.js';
+import { initExpenses, normalizeExpenses, renderExpenses, bindExpenses, expenseForm, voiceSheet, balanceText, totalSpentJpy } from './expenses.js';
+import { initBookings, normalizeBookings, renderBookings, bindBookings, bookingCounts, nextBooking, syncReminders } from './bookings.js';
 
 /* =========================================================
    STORE — tutto in localStorage
@@ -32,6 +34,8 @@ function normalize(s) {
     day.title = day.title || '';
     day.stops = Array.isArray(day.stops) ? day.stops : [];
   }
+  normalizeExpenses(s);
+  normalizeBookings(s);
   return s;
 }
 let state = load();
@@ -46,6 +50,7 @@ function save(msg) {
     toast('⚠︎ Salvataggio non riuscito: memoria piena?');
   }
   renderLastSaved();
+  clearTimeout(save._r); save._r = setTimeout(() => syncReminders(), 1500);
 }
 function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
 
@@ -109,7 +114,7 @@ function parseYen(str) {
   if (!nums.length) return /gratis|incluso/.test(t) ? 0 : null;
   return nums.length > 1 ? Math.round((nums[0] + nums[1]) / 2) : nums[0];
 }
-const fmtYen = (n) => '¥' + Math.round(n).toLocaleString('it-IT');
+const fmtYen = (n) => '¥' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function dayCost(day) {
   return day.stops.reduce((a, s) => a + (Number.isFinite(+s.costYen) && s.costYen !== null && s.costYen !== '' ? +s.costYen : 0), 0);
 }
@@ -165,6 +170,10 @@ function renderAll() {
   renderHotelTonight();
   renderMap();
   if (activeView === 'logistics') renderLogistics();
+  if (activeView === 'home') renderHome();
+  if (activeView === 'expenses') renderExpenses();
+  if (activeView === 'bookings') renderBookings();
+  renderDrawerBadges();
 }
 
 function renderDays() {
@@ -256,6 +265,7 @@ function stopCard(s, i, n) {
       <button class="check" data-act="done" aria-label="Segna come fatto" aria-pressed="${!!s.done}"><i>✓</i></button>
     </div>
     ${s.exit ? `<div class="exit">${esc(s.exit)}</div>` : ''}
+    ${s.booking && s.booking.needed ? `<button class="bk-chip ${s.booking.status === 'done' ? 'ok' : ''}" data-act="booking">${s.booking.status === 'done' ? '✓ Prenotato' + (s.booking.ref ? ' · #' + esc(s.booking.ref) : '') : '🎟 Da prenotare'}</button>` : ''}
     ${s.how || s.cost ? `<div class="meta-row">
       ${s.how ? `<div class="how"><span>🚆</span><p>${esc(s.how)}</p></div>` : ''}
       ${s.cost ? `<div class="cost ${+s.costYen === 0 ? 'free' : ''}">${esc(s.cost)}<small>a persona</small></div>` : ''}
@@ -361,15 +371,114 @@ function renderMap() {
    VISTE / NAVIGAZIONE
    ========================================================= */
 let activeView = 'day';
+const VIEW_TITLES = {
+  expenses: ['Spese condivise', '割り勘'], bookings: ['Attività prenotate', '予約'],
+  logistics: ['Voli e hotel', '手配'], more: ['Dati e impostazioni', '設定'], home: ['', '']
+};
 function showView(v) {
   activeView = v;
+  closeDrawer();
   $$('.view').forEach((el) => el.classList.toggle('active', el.id === 'view-' + v));
   $$('.tab[data-view]').forEach((t) => t.classList.toggle('active', t.dataset.view === v));
   $('#days').style.display = v === 'day' ? '' : 'none';
+  document.body.classList.toggle('on-home', v === 'home');
+  document.body.classList.toggle('on-day', v === 'day');
+  const t = VIEW_TITLES[v];
+  $('#viewHead').innerHTML = t && t[0] ? `<span>${t[0]}</span><span class="ja">${t[1]}</span>` : '';
   if (v === 'logistics') renderLogistics();
   if (v === 'more') { renderModeSeg(); renderLastSaved(); }
   if (v === 'day') renderMap();
+  if (v === 'home') renderHome();
+  if (v === 'expenses') renderExpenses();
+  if (v === 'bookings') renderBookings();
   window.scrollTo({ top: 0 });
+}
+
+/* ---------- HOME ---------- */
+const todayIso = () => iso(new Date());
+function tripPhase() {
+  const dates = allDates(), t = todayIso();
+  if (t < dates[0]) return { phase: 'before', days: Math.ceil((new Date(dates[0] + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5) };
+  if (t <= dates[dates.length - 1]) return { phase: 'during', idx: dates.indexOf(t) + 1, of: dates.length };
+  return { phase: 'after' };
+}
+function renderHome() {
+  const ph = tripPhase();
+  const names = (state.people || []).map((p) => p.name).filter(Boolean);
+  const bc = bookingCounts();
+  const nb = nextBooking();
+  const out = state.flights.outbound;
+  const exp = (state.expenses || []).filter((e) => !e.deleted).length;
+  const started = ui.mode === 'trip';
+  const status = ph.phase === 'before' ? `<b>${ph.days}</b> ${ph.days === 1 ? 'giorno' : 'giorni'} alla partenza`
+    : ph.phase === 'during' ? `Giorno <b>${ph.idx}</b> di ${ph.of} · ${esc(state.days[todayIso()].area || '')}` : 'Viaggio concluso · おかえり';
+  $('#home').innerHTML = `
+    <div class="home-hero">
+      <div class="home-sun"></div>
+      <div class="home-ja" lang="ja">旅</div>
+      <h1>Giappone</h1>
+      <p class="home-dates">9 → 22 maggio 2027${names.length === 2 ? ` · ${esc(names[0])} & ${esc(names[1])}` : ' · in due'}</p>
+      <p class="home-count">${status}</p>
+    </div>
+    <button class="btn primary home-start" data-home="trip">▶ ${started || ph.phase === 'during' ? 'Continua il viaggio' : 'Inizia viaggio'}</button>
+    <div class="home-grid">
+      <button class="home-card" data-home="expenses"><span class="hc-ico">¥</span><b>Spese</b><small>${exp ? esc(balanceText(true)) : 'Dividete i costi in due'}</small></button>
+      <button class="home-card" data-home="bookings"><span class="hc-ico">予</span><b>Prenotazioni</b><small>${bc.done}/${bc.total} prenotate${nb ? ` · prossima: ${esc(nb.stop.name)}` : ''}</small></button>
+      <button class="home-card" data-home="logistics"><span class="hc-ico">✈︎</span><b>Voli e hotel</b><small>${out.airline || out.number ? esc([out.airline, out.number].filter(Boolean).join(' ')) : 'Voli da inserire'} · 4 hotel</small></button>
+      <button class="home-card" data-home="pitch"><span class="hc-ico">▶</span><b>Pitch</b><small>Il viaggio in 75 secondi</small></button>
+    </div>`;
+}
+function startTrip() {
+  ui.mode = 'trip'; saveUi();
+  if (state.days[todayIso()]) current = todayIso();
+  showView('day'); renderAll();
+  requestAnimationFrame(() => { const el = $(`.day[data-day="${current}"]`); el && el.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+}
+
+/* ---------- MENU ≡ ---------- */
+function openDrawer() {
+  renderDrawerBadges();
+  $('#drawer').hidden = false; $('#drawerBackdrop').hidden = false;
+  requestAnimationFrame(() => $('#drawer').classList.add('open'));
+  $('#menuBtn').setAttribute('aria-expanded', 'true');
+}
+function closeDrawer() {
+  const d = $('#drawer');
+  if (!d || d.hidden) return;
+  d.classList.remove('open'); $('#drawerBackdrop').hidden = true;
+  $('#menuBtn').setAttribute('aria-expanded', 'false');
+  setTimeout(() => { if (!d.classList.contains('open')) d.hidden = true; }, 220);
+}
+function renderDrawerBadges() {
+  if (!$('#navExp')) return;
+  const bc = bookingCounts();
+  $('#navBk').textContent = bc.total ? `${bc.done}/${bc.total}` : '';
+  const n = (state.expenses || []).filter((e) => !e.deleted).length;
+  $('#navExp').textContent = n ? String(n) : '';
+  $('#navTrip').lastChild.textContent = ui.mode === 'trip' ? 'Programma del viaggio' : 'Inizia viaggio';
+  $('#navExitTrip').hidden = ui.mode !== 'trip';
+  const me = ui.me && (state.people || []).find((p) => p.id === ui.me);
+  $('#drawerFoot').textContent = me && me.name ? `Su questo telefono: ${me.name}` : '';
+}
+
+/* ---------- AZIONE ＋ ---------- */
+function addSheet() {
+  openSheet(`<h2>Aggiungi</h2>
+    <div class="add-grid">
+      <button class="add-big" data-add="voice"><span>🎤</span><b>Spesa a voce</b><small>«taxi 2300 yen pagato da me»</small></button>
+      <button class="add-big" data-add="expense"><span>¥</span><b>Spesa</b><small>scrivi importo e chi ha pagato</small></button>
+      <button class="add-big" data-add="stop"><span>📍</span><b>Tappa</b><small>nel giorno ${esc(fmtDate(current))}</small></button>
+    </div>
+    <div class="sheet-actions"><button type="button" class="btn ghost" data-close>Chiudi</button></div>`, (root) => {
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-add]');
+      if (!b) return;
+      closeSheet();
+      if (b.dataset.add === 'voice') voiceSheet();
+      else if (b.dataset.add === 'expense') expenseForm(null);
+      else { if (activeView !== 'day') showView('day'); stopForm(null); }
+    });
+  });
 }
 
 /* =========================================================
@@ -502,6 +611,7 @@ function stopForm(stop) {
       ${field('cost', 'Costo a persona (stima)', s.cost, { ph: 'es. Gratis · ≈ ¥500 · ≈ ¥8.000–12.000' })}
       ${coordField(s)}
       ${field('mapsSearch', 'Nome da cercare su Google Maps (facoltativo)', s.mapsSearch, { ph: 'es. Ginza Kyubey Honten — utile per i ristoranti' })}
+      <label class="check-row"><input type="checkbox" name="bookingNeeded" ${s.booking && s.booking.needed ? 'checked' : ''}> 🎟 Da prenotare (compare in «Attività prenotate» con promemoria alle 7:00)</label>
       ${field('route', 'Strada da percorrere', s.route, { area: true, ph: 'Vie, svolte, punti di riferimento…' })}
       ${field('food', 'Focus cibo (proteine nobili)', s.food, { area: true, ph: 'es. Wagyu A5 Misuji, Otoro, Teppanyaki…' })}
       ${field('notes', 'Note', s.notes, { area: true, ph: 'Prenotazioni, orari, prezzi…' })}
@@ -523,7 +633,8 @@ function stopForm(stop) {
         name: f.name.trim(), nameJa: f.nameJa.trim(), addressJa: f.addressJa.trim(), exit: f.exit.trim(),
         how: (f.how || '').trim(), cost, costYen: cost === (s.cost || '') && s.costYen !== undefined ? s.costYen : parseYen(cost),
         mapsSearch: (f.mapsSearch || '').trim(),
-        lat: c.lat, lng: c.lng, route: f.route.trim(), food: f.food.trim(), notes: f.notes.trim()
+        lat: c.lat, lng: c.lng, route: f.route.trim(), food: f.food.trim(), notes: f.notes.trim(),
+        booking: { ...(s.booking || { status: 'todo', ref: '', time: '', link: '', note: '' }), needed: !!f.bookingNeeded, updatedAt: new Date().toISOString() }
       };
       const list = curDay().stops;
       if (isNew) {
@@ -913,7 +1024,28 @@ function bind() {
     if (b) setDay(b.dataset.day);
   });
   $$('.tab[data-view]').forEach((t) => t.addEventListener('click', () => showView(t.dataset.view)));
-  $('#addStop').addEventListener('click', () => { if (activeView !== 'day') showView('day'); stopForm(null); });
+  $('#addStop').addEventListener('click', addSheet);
+  $('#menuBtn').addEventListener('click', () => ($('#drawer').hidden ? openDrawer() : closeDrawer()));
+  $('#drawerBackdrop').addEventListener('click', closeDrawer);
+  $('#brandBtn').addEventListener('click', () => showView('home'));
+  $('#drawer').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-nav]');
+    if (!b) return;
+    const n = b.dataset.nav;
+    if (n === 'close') return closeDrawer();
+    if (n === 'trip') return startTrip();
+    if (n === 'pitch') { closeDrawer(); return startPitch(); }
+    if (n === 'exitTrip') { ui.mode = 'home'; saveUi(); return showView('home'); }
+    showView(n);
+  });
+  $('#home').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-home]');
+    if (!b) return;
+    const n = b.dataset.home;
+    if (n === 'trip') startTrip(); else if (n === 'pitch') startPitch(); else showView(n);
+  });
+  bindExpenses();
+  bindBookings();
   $('#dayTitle').addEventListener('click', dayTitleForm);
   $('#mapToggle').addEventListener('click', () => {
     const w = $('#mapWrap');
@@ -946,6 +1078,7 @@ function bind() {
         b.textContent = b.parentElement.classList.contains('open') ? 'Riduci ▴' : 'Mostra tutto ▾'; break;
       case 'ja': showJa(s); break;
       case 'story': showStory(s); break;
+      case 'booking': showView('bookings'); break;
       case 'edit': stopForm(s); break;
       case 'up': if (i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; save(); renderAll(); } break;
       case 'down': if (i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; save(); renderAll(); } break;
@@ -973,7 +1106,7 @@ function bind() {
     const b = e.target.closest('[data-wiki]');
     if (b && storyStop) loadWiki(storyStop, b.dataset.wiki === 'retry');
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); hideJa(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); hideJa(); closeDrawer(); } });
 
   $('#exportBtn').addEventListener('click', exportBackup);
   $('#importFile').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) importBackup(f); e.target.value = ''; });
@@ -1000,7 +1133,6 @@ function bind() {
     if (b.dataset.plan === 'load') loadPlan();
     else { ui.planDismissed = PLAN_VERSION; saveUi(); renderPlanBanner(); toast('Puoi caricarlo quando vuoi dalla scheda Dati'); }
   });
-  $('#pitchTab').addEventListener('click', startPitch);
 }
 
 /* =========================================================
@@ -1012,6 +1144,8 @@ function loadPlan() {
   const plan = clone(SEED);
   const fresh = normalize(plan);
   fresh.settings = { ...fresh.settings, ...(state.settings || {}) };
+  // spese, nomi e cambio non fanno parte del programma: restano
+  fresh.people = state.people; fresh.peopleAt = state.peopleAt; fresh.expenses = state.expenses || [];
   // voli già compilati dall'utente: si tengono
   for (const k of ['outbound', 'inbound']) {
     const old = state.flights && state.flights[k];
@@ -1060,7 +1194,7 @@ function startPitch(opts = {}) {
       if (window.AndroidBridge && window.AndroidBridge.stopSpeak) window.AndroidBridge.stopSpeak();
       else if ('speechSynthesis' in window) speechSynthesis.cancel();
     },
-    onOpenPlan: () => { setDay(allDates()[0]); showView('day'); },
+    onOpenPlan: () => startTrip(),
     ...opts
   });
 }
@@ -1068,10 +1202,20 @@ function startPitch(opts = {}) {
 /* =========================================================
    AVVIO
    ========================================================= */
+const ctx = {
+  getState: () => state, save, toast, openSheet, closeSheet, field, formData, esc, uid, safeUrl, fmtDate, dateParts,
+  $, ui, saveUi, setDay, showView, todayIso,
+  refresh: () => renderAll(),
+  defaultDate: () => todayIso(),
+  plannedJpy: () => allDates().reduce((a, k) => a + dayCost(state.days[k]), 0)
+};
+initExpenses(ctx);
+initBookings(ctx);
 bind();
 initMap();
 renderAll();
-showView('day');
+showView(ui.mode === 'trip' ? 'day' : 'home');
+setTimeout(syncReminders, 2500);
 {
   const q = new URLSearchParams(location.search).get('pitch');
   if (q) startPitch({ record: q === 'record' });
@@ -1089,7 +1233,9 @@ window.__back = () => {
   if (!$('#storyView').hidden) { hideStory(); return true; }
   if (document.querySelector('.pitch')) { document.querySelector('.pitch [data-pitch="close"]').click(); return true; }
   if (!$('#sheet').hidden) { closeSheet(); return true; }
-  if (activeView !== 'day') { showView('day'); return true; }
+  if (!$('#drawer').hidden) { closeDrawer(); return true; }
+  if (ui.mode === 'trip' && activeView !== 'day') { showView('day'); return true; }
+  if (ui.mode !== 'trip' && activeView !== 'home') { showView('home'); return true; }
   return false;
 };
 // Esito del salvataggio backup fatto dal sistema Android
